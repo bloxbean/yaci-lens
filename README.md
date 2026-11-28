@@ -130,7 +130,7 @@ on any static host without rewrite rules.
 |---|---|
 | `VITE_LENS_CATALOG_URL` | `https://data.bloxbean.org/mainnet/v1/catalog.ducklake` |
 | `VITE_LENS_SUMMARY_URL` | `https://data.bloxbean.org/mainnet/v1/summary/` |
-| `VITE_LENS_INDEX_URL` | *(empty: off)* — experimental SQLite indexes, see below |
+| `VITE_LENS_INDEX_URL` | `indexes/` next to the summary pack (`https://data.bloxbean.org/mainnet/v1/indexes/`): SQLite indexes, see below; `off` turns them off |
 | `VITE_LENS_DATA_METADATA_URL` | `metadata.json` next to the catalog: the data source's name, publisher and data license, shown in the footer and on the About page |
 
 ### Experimental: indexed lookups (SQLite-WASM)
@@ -141,9 +141,9 @@ small **SQLite index files** published next to the lake (see the publisher's `SQ
 **SQLite-WASM over HTTP range requests**: a lookup reads a few 16 KB pieces of a remote B-tree, never a whole file.
 DuckDB-WASM stays the analytics engine and still reads the details from the lake.
 
-- On when the build sets `VITE_LENS_INDEX_URL` and the indexes are published (the manifest loads). Viewers can turn
-  it off and on again on `#/x`; while it is off the menu shows "Indexed lookups (off)", so the switch stays one click
-  away. Builds without the URL load none of it, and when the indexes can't be reached Lens works as
+- On when the indexes are published next to the summary pack (or at `VITE_LENS_INDEX_URL`) — the manifest loads —
+  and off otherwise, so data without indexes works as before; `VITE_LENS_INDEX_URL=off` leaves them out of a build.
+  Viewers can turn them off and on again on `#/x`; while off the menu shows "Indexed lookups (off)". Builds without the URL load none of it, and when the indexes can't be reached Lens works as
   before. The worker (~230 KB) and the SQLite WASM (~860 KB) load on first use.
 - The top search box uses the indexes when they are there: transaction pages find their day through the SQLite
   `tx` table (the Parquet tx index is the fallback), addresses and stake addresses open their activity, and free
@@ -158,7 +158,7 @@ DuckDB-WASM stays the analytics engine and still reads the details from the lake
 - Benchmarks: `bench/` (Playwright) drives `#/x/bench`.
 
 ```bash
-VITE_LENS_INDEX_URL=https://data-test.bloxbean.org/mainnet/v1/indexes/ npm run dev   # then open #/x
+npm run dev   # indexes from data.bloxbean.org; for the test bucket set all three VITE_LENS_*_URL to data-test
 ```
 
 ## Make your own Yaci Lens, or contribute

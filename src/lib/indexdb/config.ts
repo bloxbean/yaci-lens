@@ -1,16 +1,22 @@
 /*
- * EXPERIMENTAL: indexed lookups with SQLite-WASM over published SQLite files (see yaci-lens-publisher's
- * SQLITE-INDEXES.md). On when the build sets VITE_LENS_INDEX_URL, unless the viewer turned it off (#/x). Builds
- * without the URL (production today) never load any of it. Pages that use the indexes also check that they are
- * actually published (indexAvailable() in service.ts) and fall back to the lake otherwise.
+ * Indexed lookups with SQLite-WASM over published SQLite files (see yaci-lens-publisher's SQLITE-INDEXES.md).
+ *
+ * Where the indexes are: VITE_LENS_INDEX_URL when the build sets it ("off" turns the feature off), else the indexes/
+ * folder next to the summary pack, the way the Parquet indexes are found (production: data.bloxbean.org/mainnet/v1/
+ * indexes/). Pages use them only when they are published there (indexAvailable() in service.ts: the manifest loads)
+ * and fall back to the lake otherwise, so a fork pointing at data without indexes works as before. Viewers can turn
+ * them off on #/x.
  */
+import { network } from '$lib/lake/config';
 
 const env = import.meta.env;
 
-/** Folder holding manifest.json and the .db files, with a trailing slash; '' = not configured. */
+/** Folder holding manifest.json and the .db files, with a trailing slash; '' = turned off at build time. */
 export const INDEX_URL: string = (() => {
-	const u = (env.VITE_LENS_INDEX_URL ?? '').trim();
-	return u && !u.endsWith('/') ? `${u}/` : u;
+	const set = (env.VITE_LENS_INDEX_URL ?? '').trim();
+	if (set.toLowerCase() === 'off') return '';
+	if (set) return set.endsWith('/') ? set : `${set}/`;
+	return /summary\/?$/.test(network.summaryUrl) ? network.summaryUrl.replace(/summary\/?$/, 'indexes/') : '';
 })();
 
 const KEY = 'lens:exp:index';
