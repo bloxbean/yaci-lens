@@ -13,6 +13,7 @@
 	import Skeleton from '$lib/ui/Skeleton.svelte';
 	import ErrorBox from '$lib/ui/ErrorBox.svelte';
 	import SqlButton from '$lib/ui/SqlButton.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { summary, summaryUrl } from '$lib/lake/lake.svelte';
 	import type { DRepEpoch, StakingDay, StakingEpoch } from '$lib/lake/staking';
 	import { adaShort, int, isoDay, short } from '$lib/cardano';
@@ -25,6 +26,8 @@
 
 	const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + (f(r) || 0), 0);
 	const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
+	/** Mainnet epoch of a time (Shelley: epoch 208 began at 1596059091, epochs are 432000 s). */
+	const epochAt = (d: Date) => 208 + Math.floor((d.getTime() / 1000 - 1596059091) / 432000);
 </script>
 
 <svelte:head><title>Staking · Yaci Lens</title></svelte:head>
@@ -50,7 +53,10 @@
 	{@const last30 = days.slice(-30)}
 	{@const shown = days.slice(-range)}
 	{@const complete = epochs.filter((e) => e.member_rewards_ada != null)}
-	{@const conc = epochs.filter((e) => e.nakamoto != null)}
+	<!-- the stake for the next epoch is already in the data (its snapshot is taken at the start of the current one);
+	     show up to the epoch of the data's last day, the current one -->
+	{@const curEpoch = days.length ? epochAt(new Date(days[days.length - 1].date)) : Infinity}
+	{@const conc = epochs.filter((e) => e.nakamoto != null && e.epoch <= curEpoch)}
 	{@const cur = conc.at(-1)}
 	{@const net30 = sum(last30, (d) => d.stake_registrations - d.stake_deregistrations)}
 	<section class="mb-6 grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
@@ -63,7 +69,7 @@
 		<Stat label="Withdrawals" value={adaShort(sum(last30, (d) => d.withdrawn_ada))} sub="last 30 days · {short(sum(last30, (d) => d.withdrawals))} withdrawals" trend={last30.map((d) => d.withdrawn_ada)} color="rgb(var(--c-mint))">
 			{#snippet icon()}<ArrowDownLeft class="h-4 w-4" />{/snippet}
 		</Stat>
-		<Stat label="Nakamoto coefficient" value={cur?.nakamoto ?? '—'} sub="pools holding >50% of stake · epoch {cur?.epoch ?? '—'}" trend={conc.slice(-30).map((e) => e.nakamoto ?? 0)} color="rgb(var(--c-blue))">
+		<Stat label="Pools holding >50% of stake" value={cur?.nakamoto ?? '—'} sub="counted per pool · epoch {cur?.epoch ?? '—'}" trend={conc.slice(-30).map((e) => e.nakamoto ?? 0)} color="rgb(var(--c-blue))">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
 		</Stat>
 	</section>
@@ -90,9 +96,17 @@
 			{#snippet actions()}<SqlButton sql={`SELECT *\nFROM '${summaryUrl('staking_epochs')}'\nORDER BY epoch DESC`} />{/snippet}
 			<Chart kind="bar" height={150} label="Rewards" color="rgb(var(--c-amber))" points={complete.map((e) => ({ label: `Epoch ${e.epoch}`, value: (e.member_rewards_ada ?? 0) + (e.leader_rewards_ada ?? 0) }))} format={(v) => adaShort(v)} />
 		</Panel>
-		<Panel title="Nakamoto coefficient per epoch" sub="Fewest pools holding more than half the active stake">
+		<Panel title="Pools holding >50% of stake" sub="Per epoch, counted per pool">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
-			<Chart kind="area" height={150} label="Nakamoto coefficient" color="rgb(var(--c-blue))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.nakamoto ?? 0 }))} format={(v) => String(Math.round(v))} />
+			{#snippet actions()}
+				<InfoTip label="How this is counted">
+					<p class="mb-1.5 font-medium text-ink">Fewest pools holding more than half the active stake</p>
+					Counted per stake pool: pools ranked by active stake, largest first, until together they hold more than 50%. Figures
+					quoted elsewhere (often 15–25) group pools by operator, so an exchange or other operator running many pools counts
+					once there and once per pool here.
+				</InfoTip>
+			{/snippet}
+			<Chart kind="area" height={150} label="Pools holding >50% of stake" color="rgb(var(--c-blue))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.nakamoto ?? 0 }))} format={(v) => String(Math.round(v))} />
 		</Panel>
 		<Panel title="Pools with stake per epoch">
 			<Chart kind="area" height={130} label="Pools" color="rgb(var(--c-cyan))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.pools_with_stake ?? 0 }))} format={(v) => int(Math.round(v))} />
