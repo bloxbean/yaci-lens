@@ -13,6 +13,7 @@
 	import Skeleton from '$lib/ui/Skeleton.svelte';
 	import ErrorBox from '$lib/ui/ErrorBox.svelte';
 	import SqlButton from '$lib/ui/SqlButton.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { summary, summaryUrl } from '$lib/lake/lake.svelte';
 	import type { DRepEpoch, StakingDay, StakingEpoch } from '$lib/lake/staking';
 	import { adaShort, int, isoDay, short } from '$lib/cardano';
@@ -95,14 +96,17 @@
 			{#snippet actions()}<SqlButton sql={`SELECT *\nFROM '${summaryUrl('staking_epochs')}'\nORDER BY epoch DESC`} />{/snippet}
 			<Chart kind="bar" height={150} label="Rewards" color="rgb(var(--c-amber))" points={complete.map((e) => ({ label: `Epoch ${e.epoch}`, value: (e.member_rewards_ada ?? 0) + (e.leader_rewards_ada ?? 0) }))} format={(v) => adaShort(v)} />
 		</Panel>
-		<Panel title="Nakamoto coefficient per epoch" sub="Fewest pools holding more than half the active stake">
+		<Panel title="Pools holding >50% of stake" sub="Nakamoto coefficient per epoch, counted per pool">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
-			<Chart kind="area" height={150} label="Nakamoto coefficient" color="rgb(var(--c-blue))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.nakamoto ?? 0 }))} format={(v) => String(Math.round(v))} />
-			<p class="mt-3 text-xs leading-relaxed text-muted" data-testid="nakamoto-note">
-				Counted per stake pool: pools ranked by active stake, largest first, until together they hold more than 50%. Figures
-				quoted elsewhere (often 15–25) group pools by operator, so an exchange or other operator running many pools counts
-				once there and once per pool here.
-			</p>
+			{#snippet actions()}
+				<InfoTip label="How this is counted">
+					<p class="mb-1.5 font-medium text-ink">Fewest pools holding more than half the active stake</p>
+					Counted per stake pool: pools ranked by active stake, largest first, until together they hold more than 50%. Figures
+					quoted elsewhere (often 15–25) group pools by operator, so an exchange or other operator running many pools counts
+					once there and once per pool here.
+				</InfoTip>
+			{/snippet}
+			<Chart kind="area" height={150} label="Pools holding >50% of stake" color="rgb(var(--c-blue))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.nakamoto ?? 0 }))} format={(v) => String(Math.round(v))} />
 		</Panel>
 		<Panel title="Pools with stake per epoch">
 			<Chart kind="area" height={130} label="Pools" color="rgb(var(--c-cyan))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.pools_with_stake ?? 0 }))} format={(v) => int(Math.round(v))} />
