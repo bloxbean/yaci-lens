@@ -69,7 +69,7 @@
 		<Stat label="Withdrawals" value={adaShort(sum(last30, (d) => d.withdrawn_ada))} sub="last 30 days · {short(sum(last30, (d) => d.withdrawals))} withdrawals" trend={last30.map((d) => d.withdrawn_ada)} color="rgb(var(--c-mint))">
 			{#snippet icon()}<ArrowDownLeft class="h-4 w-4" />{/snippet}
 		</Stat>
-		<Stat label="Nakamoto coefficient" value={cur?.nakamoto ?? '—'} sub="pools holding >50% of stake · epoch {cur?.epoch ?? '—'}" trend={conc.slice(-30).map((e) => e.nakamoto ?? 0)} color="rgb(var(--c-blue))">
+		<Stat label="Pools holding >50% of stake" value={cur?.nakamoto ?? '—'} sub="counted per pool · epoch {cur?.epoch ?? '—'}" trend={conc.slice(-30).map((e) => e.nakamoto ?? 0)} color="rgb(var(--c-blue))">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
 		</Stat>
 	</section>
@@ -96,7 +96,7 @@
 			{#snippet actions()}<SqlButton sql={`SELECT *\nFROM '${summaryUrl('staking_epochs')}'\nORDER BY epoch DESC`} />{/snippet}
 			<Chart kind="bar" height={150} label="Rewards" color="rgb(var(--c-amber))" points={complete.map((e) => ({ label: `Epoch ${e.epoch}`, value: (e.member_rewards_ada ?? 0) + (e.leader_rewards_ada ?? 0) }))} format={(v) => adaShort(v)} />
 		</Panel>
-		<Panel title="Pools holding >50% of stake" sub="Nakamoto coefficient per epoch, counted per pool">
+		<Panel title="Pools holding >50% of stake" sub="Per epoch, counted per pool">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
 			{#snippet actions()}
 				<InfoTip label="How this is counted">

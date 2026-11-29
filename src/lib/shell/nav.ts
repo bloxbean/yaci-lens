@@ -44,7 +44,7 @@ export const NAV: NavGroup[] = [
 			{ label: 'Assets', href: '/assets', icon: Coins, keywords: 'tokens nft native assets policy fingerprint' },
 			{ label: 'Scripts', href: '/scripts', icon: FileCode, keywords: 'smart contracts plutus dapps registry' },
 			{ label: 'Pools', href: '/pools', icon: Server, keywords: 'stake pool spo' },
-			{ label: 'Staking', href: '/staking', icon: Layers, keywords: 'delegation certificates rewards withdrawals nakamoto' },
+			{ label: 'Staking', href: '/staking', icon: Layers, keywords: 'delegation certificates rewards withdrawals decentralisation pools stake' },
 			{ label: 'Whales', href: '/whales', icon: Fish, keywords: 'largest stake accounts holders rich list balances' }
 		]
 	},
