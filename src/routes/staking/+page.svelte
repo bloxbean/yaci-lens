@@ -25,6 +25,8 @@
 
 	const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((s, r) => s + (f(r) || 0), 0);
 	const pct = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
+	/** Mainnet epoch of a time (Shelley: epoch 208 began at 1596059091, epochs are 432000 s). */
+	const epochAt = (d: Date) => 208 + Math.floor((d.getTime() / 1000 - 1596059091) / 432000);
 </script>
 
 <svelte:head><title>Staking · Yaci Lens</title></svelte:head>
@@ -50,7 +52,10 @@
 	{@const last30 = days.slice(-30)}
 	{@const shown = days.slice(-range)}
 	{@const complete = epochs.filter((e) => e.member_rewards_ada != null)}
-	{@const conc = epochs.filter((e) => e.nakamoto != null)}
+	<!-- the stake for the next epoch is already in the data (its snapshot is taken at the start of the current one);
+	     show up to the epoch of the data's last day, the current one -->
+	{@const curEpoch = days.length ? epochAt(new Date(days[days.length - 1].date)) : Infinity}
+	{@const conc = epochs.filter((e) => e.nakamoto != null && e.epoch <= curEpoch)}
 	{@const cur = conc.at(-1)}
 	{@const net30 = sum(last30, (d) => d.stake_registrations - d.stake_deregistrations)}
 	<section class="mb-6 grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
