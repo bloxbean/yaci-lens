@@ -128,7 +128,7 @@ on any static host without rewrite rules.
 
 | Variable (build time) | Default |
 |---|---|
-| `VITE_LENS_CATALOG_URL` | `https://data.bloxbean.org/mainnet/v1/catalog.ducklake` |
+| `VITE_LENS_CATALOG_URL` | `https://data.bloxbean.org/mainnet/v1/catalog.ducklake`; when a `catalog.json` sits next to it, Lens attaches the immutable dated catalog it names instead (browser caches never mix two days' bytes) |
 | `VITE_LENS_SUMMARY_URL` | `https://data.bloxbean.org/mainnet/v1/summary/` |
 | `VITE_LENS_INDEX_URL` | `indexes/` next to the summary pack (`https://data.bloxbean.org/mainnet/v1/indexes/`): SQLite indexes, see below; `off` turns them off |
 | `VITE_LENS_DATA_METADATA_URL` | `metadata.json` next to the catalog: the data source's name, publisher and data license, shown in the footer and on the About page |
