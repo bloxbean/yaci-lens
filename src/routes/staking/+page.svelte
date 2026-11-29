@@ -93,6 +93,11 @@
 		<Panel title="Nakamoto coefficient per epoch" sub="Fewest pools holding more than half the active stake">
 			{#snippet icon()}<Scale class="h-4 w-4" />{/snippet}
 			<Chart kind="area" height={150} label="Nakamoto coefficient" color="rgb(var(--c-blue))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.nakamoto ?? 0 }))} format={(v) => String(Math.round(v))} />
+			<p class="mt-3 text-xs leading-relaxed text-muted" data-testid="nakamoto-note">
+				Counted per stake pool: pools ranked by active stake, largest first, until together they hold more than 50%. Figures
+				quoted elsewhere (often 15–25) group pools by operator, so an exchange or other operator running many pools counts
+				once there and once per pool here.
+			</p>
 		</Panel>
 		<Panel title="Pools with stake per epoch">
 			<Chart kind="area" height={130} label="Pools" color="rgb(var(--c-cyan))" points={conc.map((e) => ({ label: `Epoch ${e.epoch}`, value: e.pools_with_stake ?? 0 }))} format={(v) => int(Math.round(v))} />
