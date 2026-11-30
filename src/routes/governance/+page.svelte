@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { names } from '$lib/names/names.svelte';
-	import { actionMeta } from '$lib/lake/offchain';
+	import { actionMeta, safeHref } from '$lib/lake/offchain';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -76,7 +76,7 @@
 							<div><dt class="y-label">Submitted</dt><dd>{utc(p.block_time)} · deposit {adaShort(p.deposit_ada)}</dd></div>
 							<div><dt class="y-label">Status</dt><dd>{p.status ?? '—'} as of epoch {p.status_epoch ?? '—'}</dd></div>
 							<div><dt class="y-label">Votes (count of voters)</dt><dd class="tabular-nums">DReps {d.yes} yes / {d.no} no / {d.abstain} abstain · SPOs {s.yes} / {s.no} / {s.abstain} · CC {c.yes} / {c.no} / {c.abstain}</dd></div>
-							{#if p.anchor_url}<div><dt class="y-label">Anchor</dt><dd class="break-all"><a class="y-link" href={p.anchor_url.replace(/^ipfs:\/\//, 'https://ipfs.io/ipfs/')} target="_blank" rel="noopener noreferrer">{p.anchor_url}</a></dd></div>{/if}
+							{#if p.anchor_url}<div><dt class="y-label">Anchor</dt><dd class="break-all"><a class="y-link" href={safeHref(p.anchor_url)} target="_blank" rel="noopener noreferrer">{p.anchor_url}</a></dd></div>{/if}
 							<div><dt class="y-label">Transaction</dt><dd class="font-mono text-xs break-all">{p.tx_hash}#{p.idx}</dd></div>
 							<div><a class="y-btn h-8 text-xs" href="#/governance/actions/{p.tx_hash}/{p.idx}">Votes, voters and stake →</a></div>
 						</dl>

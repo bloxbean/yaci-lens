@@ -24,7 +24,7 @@
 	import { since } from '$lib/charts/series';
 	import { imageUrl } from '$lib/assets/types';
 	import { assetByUnit, cip25Of, mintEvents, type AssetInfo, type MintEvent } from '$lib/lake/assets';
-	import { tokenDetail, type TokenDetail } from '$lib/lake/offchain';
+	import { safeHref, tokenDetail, type TokenDetail } from '$lib/lake/offchain';
 	import { lake, summaryQuery, summarySql } from '$lib/lake/lake.svelte';
 	import { hashParam } from '$lib/lake/links';
 	import { utc } from '$lib/cardano';
@@ -97,7 +97,7 @@
 	{#snippet actions()}
 		{#if reg?.ticker}<span title="Cardano token registry (CIP-26)"><Badge tone="cyan">{reg.ticker}</Badge></span>{/if}
 		{#if info.label}<Badge tone="violet">CIP-68 {info.label}</Badge>{/if}
-		{#if reg?.url}<a class="y-btn h-8 text-xs" href={reg.url} target="_blank" rel="noopener noreferrer nofollow">Website<ExternalLink class="h-3.5 w-3.5" /></a>{/if}
+		{#if safeHref(reg?.url)}<a class="y-btn h-8 text-xs" href={safeHref(reg?.url)} target="_blank" rel="noopener noreferrer nofollow">Website<ExternalLink class="h-3.5 w-3.5" /></a>{/if}
 	{/snippet}
 </PageHeader>
 
