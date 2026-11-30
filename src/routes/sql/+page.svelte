@@ -143,6 +143,7 @@ LIMIT 20`;
 <PageHeader kind="Analytics" title="SQL lab">
 	{#snippet icon()}<TerminalSquare class="h-5 w-5" />{/snippet}
 	DuckDB runs in this tab and reads the lake's Parquet files straight from object storage. No server, no API key.
+	Rather not write SQL? <a class="y-link" href="#/ask">Ask Lens</a> turns a question into a query.
 </PageHeader>
 
 <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">

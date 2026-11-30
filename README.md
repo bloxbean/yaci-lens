@@ -69,6 +69,12 @@ Browser: Yaci Lens (static) ── DuckDB-WASM ── ATTACH catalog.ducklake �
   their latest transaction or their current balance (unspent outputs, newest first). Play the flow in time order,
   find a path to another transaction or address (a bounded search over the largest flows), share a link that
   rebuilds the graph, or export it as a PNG. Links come from the SQLite `utxo` index, receivers from the lake.
+- **Ask Lens** (`#/ask`): ask a question in plain English and get one DuckDB query, its result and a chart. Two
+  ways: with your own Claude API key (the browser calls the Claude API directly; the key stays in this browser), or
+  **copy prompt**, which needs no key: paste the ready-made prompt into Claude.ai or any chatbot and paste the reply
+  back. The prompt carries a data guide built from the catalog and the summary pack's own columns, plus worked
+  examples. Generated SQL can only read (one SELECT, no URLs); follow-ups refine the last query, a failed query is
+  sent back once for a fix, and an answer can be shared as a link, opened in the SQL lab or saved to a dashboard.
 - **Wrapped 2026** (`#/wrapped`, needs the indexed lookups below): a stake address's (or an address's) year on
   chain: transactions, active days, busiest day and month, longest streak, ADA in and out with the biggest moves,
   fees paid, favourite dApps, staking pool and rewards, and the DRep's votes. Ends with a 1200×675 share card
@@ -215,6 +221,7 @@ src/lib/charts/    SeriesChart, BarList, SplitBar, RangePicker (series colours v
 src/lib/dashboards/ Dashboard lab: store (IndexedDB), runner, widgets, templates
 src/lib/flow/      Follow the money: graph model, receivers from the lake, layouts, views, path search, PNG export
 src/lib/wrapped/   Wrapped: a wallet's year computed from the indexes and the lake, share card
+src/lib/ask/       Ask Lens: data guide, Claude client (user's key), copy-prompt parsing, read-only SQL guard
 src/lib/api/       lake-backed stand-in for Yaci Store's REST client (used by the julc code)
 src/lib/julc/      julc engine, validator lab, UPLC debugger, replay pipeline (forked from Yaci Viewer)
 src/lib/shell/     sidebar, top bar, search, data badge (from Yaci Viewer)

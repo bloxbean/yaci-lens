@@ -2,10 +2,10 @@
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import X from '@lucide/svelte/icons/x';
 	import { goto } from '$app/navigation';
-	import { dashboards, newId } from './store.svelte';
+	import { dashboards, newId, type Viz } from './store.svelte';
 
 	/* "Save to dashboard" for the SQL lab: the query becomes a widget (chart picked automatically, editable later). */
-	let { sql }: { sql: string } = $props();
+	let { sql, name = undefined, viz = undefined }: { sql: string; name?: string; viz?: Viz } = $props();
 
 	let open = $state(false);
 	let title = $state('');
@@ -15,12 +15,12 @@
 	async function openDialog() {
 		await dashboards.load();
 		target = dashboards.list.at(-1)?.id ?? 'new';
-		title = (sql.match(/--\s*(.+)/)?.[1] ?? 'Query').slice(0, 80);
+		title = (name ?? sql.match(/--\s*(.+)/)?.[1] ?? 'Query').slice(0, 80);
 		open = true;
 	}
 
 	async function save() {
-		const widget = { id: newId(), title: title.trim() || 'Query', sql: sql.trim(), viz: { type: 'auto' as const }, width: 2 as const };
+		const widget = { id: newId(), title: title.trim() || 'Query', sql: sql.trim(), viz: viz ? { ...viz } : { type: 'auto' as const }, width: 2 as const };
 		let id = target;
 		if (target === 'new') id = (await dashboards.create(newName.trim() || 'My dashboard', '', [widget])).id;
 		else {
