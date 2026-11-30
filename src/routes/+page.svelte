@@ -10,6 +10,7 @@
 	import TerminalSquare from '@lucide/svelte/icons/square-terminal';
 	import Zap from '@lucide/svelte/icons/zap';
 	import Waypoints from '@lucide/svelte/icons/waypoints';
+	import Gift from '@lucide/svelte/icons/gift';
 	import Panel from '$lib/ui/Panel.svelte';
 	import Stat from '$lib/ui/Stat.svelte';
 	import Chart from '$lib/ui/Chart.svelte';
@@ -65,6 +66,7 @@
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
+		<a href="#/wrapped" class="y-btn h-11 border-brand/40 px-4 text-brand" data-testid="home-wrapped"><Gift class="h-4 w-4" /> Wrapped 2026</a>
 		<a href="#/flow" class="y-btn h-11 px-4" data-testid="home-flow"><Waypoints class="h-4 w-4" /> Follow the money</a>
 		<a href="#/sql" class="y-btn y-btn-primary h-11 px-4"><TerminalSquare class="h-4 w-4" /> Query any table in SQL</a>
 	</div>

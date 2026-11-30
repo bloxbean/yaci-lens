@@ -161,12 +161,21 @@ async function runAll(meter: Meter, db: DbName, sql: string, params: Param[] = [
 }
 
 /** A batched query over many keys: keys are grouped by shard, `make` builds the SQL and parameters of one group. */
-async function runKeys(meter: Meter, db: DbName, keys: string[], make: (keys: string[]) => { sql: string; params: Param[] }, batch = 100): Promise<Row[]> {
+async function runKeys(
+	meter: Meter,
+	db: DbName,
+	keys: string[],
+	make: (keys: string[]) => { sql: string; params: Param[] },
+	batch = 100,
+	/** Skip a (part, key) pair known not to match (e.g. a transaction's slot says which part holds it). */
+	only?: (part: Part['part'], key: string) => boolean
+): Promise<Row[]> {
 	// one task per (part, shard, batch); tasks run in parallel across the lanes
 	const tasks: { name: string; part: Part['part']; ks: string[] }[] = [];
 	for (const p of await parts(db)) {
 		const groups = new Map<FileEntry, string[]>();
 		for (const k of keys) {
+			if (only && !only(p.part, k)) continue;
 			const f = fileFor(p, k);
 			groups.set(f, [...(groups.get(f) ?? []), k]);
 		}
@@ -248,15 +257,33 @@ function toTx(r: Row): TxInfo {
 	};
 }
 
-/** Transactions by full hash (the SQLite counterpart of the Parquet tx index). */
-export async function txByHash(hashes: string[], meter = new Meter()): Promise<Measured<Map<string, TxInfo>>> {
+/**
+ * Transactions by full hash (the SQLite counterpart of the Parquet tx index). When the slots are known, each hash is
+ * looked up only in the part that holds its slot (history before the month cutoff, recent after): half the reads.
+ */
+export async function txByHash(hashes: string[], meter = new Meter(), slots?: Map<string, number>): Promise<Measured<Map<string, TxInfo>>> {
 	const want = [...new Set(hashes.map((h) => h.toLowerCase()).filter((h) => HEX64.test(h)))];
 	const out = new Map<string, TxInfo>();
 	if (want.length) {
-		const rows = await runKeys(meter, 'utxo', want, (ks) => ({
-			sql: `SELECT lower(hex(hash)) AS hash, slot, block, idx, outs, fee, flags FROM tx WHERE hash IN (${ks.map(() => '?').join(',')})`,
-			params: ks.map(blob)
-		}));
+		const cut = slots?.size ? await cutoffSlot() : 0;
+		const only = slots?.size
+			? (part: Part['part'], k: string) => {
+					const s = slots.get(k);
+					if (s == null || part === 'current') return true;
+					return part === 'history' ? s < cut : s >= cut;
+				}
+			: undefined;
+		const rows = await runKeys(
+			meter,
+			'utxo',
+			want,
+			(ks) => ({
+				sql: `SELECT lower(hex(hash)) AS hash, slot, block, idx, outs, fee, flags FROM tx WHERE hash IN (${ks.map(() => '?').join(',')})`,
+				params: ks.map(blob)
+			}),
+			100,
+			only
+		);
 		for (const r of rows) out.set(String(r.hash), toTx(r));
 	}
 	return meter.done(out);
