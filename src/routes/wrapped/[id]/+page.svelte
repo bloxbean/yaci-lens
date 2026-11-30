@@ -11,7 +11,7 @@
 	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import Gate from '$lib/indexdb/Gate.svelte';
 	import PoolName from '$lib/names/PoolName.svelte';
-	import { Wrapped, YEAR, FEE_CAP, DAPP_CAP, TX_CAP } from '$lib/wrapped/wrapped.svelte';
+	import { Wrapped, YEAR, FEE_CAP, DAPP_CAP, TX_CAP, epochStart } from '$lib/wrapped/wrapped.svelte';
 	import ShareCard from '$lib/wrapped/ShareCard.svelte';
 	import { adaShort } from '$lib/flow/labels';
 	import { shortAddr, slotTime } from '$lib/flow/outputs';
@@ -71,30 +71,53 @@
 	};
 
 	// share card
+	// charts: the bar under the pointer (or tapped)
+	let rewardAt = $state<number | null>(null);
+	let monthAt = $state<number | null>(null);
+	const barAt = (e: PointerEvent, n: number) => {
+		const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+		return Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+	};
+	const paidOn = (epoch: number) => epochStart(epoch + 2).toISOString().slice(0, 10);
+
 	let showWho = $state(false);
 	let card = $state<SVGSVGElement>();
 	const tiles = $derived.by(() => {
 		const st = w?.stats;
 		const t: { label: string; value: string; sub?: string }[] = [];
 		if (!st) return t;
+		const s = w?.staking.data;
+		if (!st.txs) {
+			// A quiet year: no transactions, but the stake still earned and voted.
+			if (s?.rewards) {
+				t.push({ label: 'Staking rewards', value: `₳${adaShort(s.rewards)}`, sub: 'without lifting a finger' });
+				t.push({ label: 'Epochs rewarded', value: int(s.byEpoch.length), sub: 'paid every 5 days' });
+			}
+			if (s?.pool) t.push({ label: 'Staked with', value: poolLabel(s.pool) });
+			if (drepLabel) t.push(govTile());
+			return t;
+		}
 		t.push({ label: 'Transactions', value: int(st.txs), sub: `on ${st.days} day${st.days === 1 ? '' : 's'}` });
 		if (st.busiestDay) t.push({ label: 'Busiest day', value: dayLabel(st.busiestDay.day), sub: `${st.busiestDay.txs} transactions` });
 		const f = w?.fees.data;
 		if (f?.counted) t.push({ label: 'Fees paid', value: `₳${adaShort(f.total)}`, sub: f.capped ? `newest ${int(f.counted)} transactions` : `${int(f.counted)} transactions` });
-		const s = w?.staking.data;
 		if (s && s.rewards) t.push({ label: 'Staking rewards', value: `₳${adaShort(s.rewards)}`, sub: s.pool ? `with ${poolLabel(s.pool)}` : undefined });
 		if (topKnown.length) t.push({ label: 'Favourite dApp', value: topKnown[0].name, sub: `${topKnown[0].txs} transactions` });
-		if (drepLabel) {
-			const g = w?.gov.data;
-			const auto = /abstain|confidence/i.test(g?.drep ?? '');
-			const n = g ? g.votes.yes + g.votes.no + g.votes.abstain : 0;
-			t.push({ label: auto ? 'Governance vote' : 'DRep', value: drepLabel.length > 18 ? drepLabel.slice(0, 17) + '…' : drepLabel, sub: auto ? 'delegated vote' : `${n} vote${n === 1 ? '' : 's'} this year` });
-		}
+		if (drepLabel) t.push(govTile());
 		if (t.length < 6 && st.streak > 1) t.push({ label: 'Longest streak', value: `${st.streak} days`, sub: 'in a row' });
 		if (t.length < 6) t.push({ label: 'Busiest month', value: MONTHS[st.busiestMonth], sub: `${st.months[st.busiestMonth]} transactions` });
 		return t;
 	});
-	const headline = $derived(w?.stats ? `${int(w.stats.txs)} transactions on Cardano` : 'on Cardano');
+	function govTile() {
+		const g = w?.gov.data;
+		const label = drepLabel ?? '';
+		const auto = /abstain|confidence/i.test(g?.drep ?? '');
+		const n = g ? g.votes.yes + g.votes.no + g.votes.abstain : 0;
+		return { label: auto ? 'Governance vote' : 'DRep', value: label.length > 18 ? label.slice(0, 17) + '…' : label, sub: auto ? 'delegated vote' : `${n} vote${n === 1 ? '' : 's'} this year` };
+	}
+	const headline = $derived(
+		w?.stats?.txs ? `${int(w.stats.txs)} transactions on Cardano` : w?.staking.data?.rewards ? `₳${adaShort(w.staking.data.rewards)} earned staking` : 'a quiet year on Cardano'
+	);
 
 	async function savePng() {
 		if (!card) return;
@@ -131,18 +154,22 @@
 			<div class="text-xs font-semibold uppercase tracking-[0.25em] text-[#ffb347]">Cardano Wrapped</div>
 			<h1 class="mt-2 font-display text-4xl font-bold sm:text-6xl">
 				<span class="bg-gradient-to-r from-[#ff7a3d] to-[#ffb347] bg-clip-text text-transparent">{YEAR}</span>
-				{#if w.stats}<span class="block text-2xl font-semibold sm:inline sm:text-4xl"> · {int(w.stats.txs)} transactions</span>{/if}
+				{#if w.stats?.txs}<span class="block text-2xl font-semibold sm:inline sm:text-4xl"> · {int(w.stats.txs)} transactions</span>{:else if w.stats && w.staking.data?.rewards}<span class="block text-2xl font-semibold sm:inline sm:text-4xl"> · ₳{adaShort(w.staking.data.rewards)} in rewards</span>{/if}
 			</h1>
 			<p class="mt-3 font-mono text-sm text-[#c9bfd9]">{w.stake ? shortAddr(w.stake) : shortAddr(id)}{w.stake && id.startsWith('addr') ? ' (the whole wallet)' : ''}</p>
 			<p class="mt-1 text-sm text-[#c9bfd9]">Data through {through} · nothing about this wallet leaves your browser</p>
 			{#if w.activity.state === 'loading'}<p class="mt-4 animate-pulse text-sm text-[#ffb347]">Reading your year…</p>{/if}
 		</section>
 
-		{#if w.activity.state === 'done' && w.stats && !w.stats.txs}
-			<div class="y-panel p-6 text-sm text-muted">No transactions in {YEAR} for this wallet (through {through}).</div>
-		{:else if w.stats}
+		{#if w.stats}
 			{@const st = w.stats}
+			{#if !st.txs}
+				<div class="y-panel mb-5 p-5 text-sm text-muted" data-testid="quiet-year">
+					No transactions in {YEAR} for this wallet (through {through}).{#if w.stake}{' '}Its stake kept working all the same:{/if}
+				</div>
+			{/if}
 			<div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+				{#if st.txs}
 				<!-- activity -->
 				<section class="y-panel animate-fade-up p-6" data-testid="card-activity">
 					<div class="y-label">Transactions</div>
@@ -159,13 +186,29 @@
 						<div class="mt-1 font-display text-4xl font-bold">{dayLabel(st.busiestDay.day)}</div>
 						<p class="mt-2 text-sm text-muted"><b class="text-ink">{st.busiestDay.txs}</b> transactions that day. Busiest month: <b class="text-ink">{MONTHS[st.busiestMonth]}</b>.</p>
 					{/if}
-					<svg viewBox="0 0 240 64" class="mt-4 w-full" aria-label="Transactions per month">
+					<svg
+						viewBox="0 0 240 64"
+						class="mt-4 w-full cursor-crosshair"
+						role="img"
+						aria-label="Transactions per month"
+						onpointermove={(e) => (monthAt = barAt(e, 12))}
+						onpointerdown={(e) => (monthAt = barAt(e, 12))}
+						onpointerleave={(e) => e.pointerType === 'mouse' && (monthAt = null)}
+						data-testid="months-chart"
+					>
 						{#each st.months as n, i (i)}
 							{@const h = Math.max(n ? 3 : 1, (n / Math.max(1, ...st.months)) * 48)}
-							<rect x={i * 20 + 3} y={52 - h} width="14" height={h} rx="2" class={i === st.busiestMonth ? 'fill-brand' : 'fill-brand/30'}><title>{MONTHS[i]}: {n}</title></rect>
-							<text x={i * 20 + 10} y="63" text-anchor="middle" class="fill-faint" font-size="7">{MONTHS[i][0]}</text>
+							<rect x={i * 20} y="0" width="20" height="54" rx="3" class={monthAt === i ? 'fill-brand/10' : 'fill-transparent'} />
+							<rect x={i * 20 + 3} y={52 - h} width="14" height={h} rx="2" class="pointer-events-none {monthAt === i ? 'fill-brand' : monthAt != null ? 'fill-brand/20' : i === st.busiestMonth ? 'fill-brand' : 'fill-brand/30'}" />
+							<text x={i * 20 + 10} y="63" text-anchor="middle" class="pointer-events-none {monthAt === i ? 'fill-ink' : 'fill-faint'}" font-size="7">{MONTHS[i][0]}</text>
 						{/each}
 					</svg>
+					<p class="mt-1 min-h-4 text-xs tabular-nums {monthAt != null ? 'text-ink' : 'text-faint'}" data-testid="months-at">
+						{#if monthAt != null}
+							{@const mo = monthAt}
+							<b>{MONTHS[mo]}</b>: {#if st.months[mo]}<b class="text-brand">{int(st.months[mo])}</b> transaction{st.months[mo] === 1 ? '' : 's'} on {st.monthDays[mo]} day{st.monthDays[mo] === 1 ? '' : 's'}{#if st.monthTop[mo] && st.monthDays[mo] > 1} · busiest {dayLabel(st.monthTop[mo]!.day)} ({st.monthTop[mo]!.txs}){/if}{:else}no transactions{/if}
+						{:else}Transactions per month · hover or tap a bar{/if}
+					</p>
 				</section>
 
 				<!-- money -->
@@ -218,6 +261,8 @@
 					{:else if w.dapps.state === 'error'}<p class="mt-2 text-sm text-danger">{w.dapps.error}</p>{/if}
 				</section>
 
+				{/if}
+
 				<!-- staking -->
 				<section class="y-panel animate-fade-up p-6" data-testid="card-staking">
 					<div class="y-label">Staking</div>
@@ -233,9 +278,28 @@
 						{#if s.withdrawals}<p class="mt-1 text-xs text-faint">Withdrew ₳{adaShort(s.withdrawn)} in {s.withdrawals} withdrawal{s.withdrawals === 1 ? '' : 's'}.</p>{/if}
 						{#if s.byEpoch.length > 1}
 							{@const max = Math.max(...s.byEpoch.map((r) => r.lovelace))}
-							<svg viewBox="0 0 {s.byEpoch.length * 6} 40" preserveAspectRatio="none" class="mt-3 h-10 w-full" aria-label="Rewards per epoch">
-								{#each s.byEpoch as r, i (r.epoch)}<rect x={i * 6 + 1} y={40 - Math.max(1, (r.lovelace / max) * 38)} width="4" height={Math.max(1, (r.lovelace / max) * 38)} class="fill-mint/70"><title>Epoch {r.epoch}: ₳{adaShort(r.lovelace)}</title></rect>{/each}
+							{@const hit = rewardAt != null ? s.byEpoch[rewardAt] : null}
+							<svg
+								viewBox="0 0 {s.byEpoch.length * 6} 40"
+								preserveAspectRatio="none"
+								class="mt-3 h-12 w-full cursor-crosshair"
+								role="img"
+								aria-label="Rewards per epoch"
+								onpointermove={(e) => (rewardAt = barAt(e, s.byEpoch.length))}
+								onpointerdown={(e) => (rewardAt = barAt(e, s.byEpoch.length))}
+								onpointerleave={(e) => e.pointerType === 'mouse' && (rewardAt = null)}
+								data-testid="rewards-chart"
+							>
+								{#each s.byEpoch as r, i (r.epoch)}
+									{@const h = Math.max(1, (r.lovelace / max) * 38)}
+									<!-- a full-height strip per epoch: the hovered one is highlighted -->
+									<rect x={i * 6} y="0" width="6" height="40" class={rewardAt === i ? 'fill-mint/10' : 'fill-transparent'} />
+									<rect x={i * 6 + 1} y={40 - h} width="4" height={h} class="pointer-events-none {rewardAt === i ? 'fill-mint' : rewardAt == null ? 'fill-mint/70' : 'fill-mint/35'}" />
+								{/each}
 							</svg>
+							<p class="mt-1 h-4 text-xs tabular-nums {hit ? 'text-ink' : 'text-faint'}" data-testid="rewards-at">
+								{#if hit}Epoch {hit.epoch}: <b class="text-mint">₳{adaShort(hit.lovelace)}</b> · paid {paidOn(hit.epoch)}{:else}Rewards per epoch · hover or tap a bar{/if}
+							</p>
 						{/if}
 					{:else if w.staking.state === 'error'}<p class="mt-2 text-sm text-danger">{w.staking.error}</p>{:else}<p class="mt-2 animate-pulse text-sm text-muted">Loading…</p>{/if}
 				</section>
@@ -272,6 +336,7 @@
 			</div>
 
 			<!-- share -->
+			{#if tiles.length}
 			<section class="mt-8" data-testid="share">
 				<div class="mb-3 flex flex-wrap items-center gap-2">
 					<h2 class="mr-auto text-lg font-semibold">Share your year</h2>
@@ -286,6 +351,7 @@
 				</div>
 				<p class="mt-2 text-xs text-faint">The image shows totals only; your address appears only if you choose to show it. A link to this page shows the same year to anyone who opens it (the data is public).</p>
 			</section>
+			{/if}
 		{/if}
 	{/if}
 </Gate>

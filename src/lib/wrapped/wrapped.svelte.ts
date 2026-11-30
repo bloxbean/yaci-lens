@@ -36,6 +36,9 @@ export interface Stats {
 	days: number;
 	busiestDay: { day: string; txs: number } | null;
 	months: number[];
+	/** Per month: days with a transaction, and its busiest day. */
+	monthDays: number[];
+	monthTop: ({ day: string; txs: number } | null)[];
 	busiestMonth: number;
 	/** Net ADA in and out over the year (per transaction: received minus paid, so change cancels). */
 	inflow: number;
@@ -311,6 +314,13 @@ export function stats(rows: Activity[]): Stats {
 	}
 	let busiestDay: Stats['busiestDay'] = null;
 	for (const [day, n] of byDay) if (!busiestDay || n > busiestDay.txs) busiestDay = { day, txs: n };
+	const monthDays = Array.from({ length: 12 }, () => 0);
+	const monthTop: Stats['monthTop'] = Array.from({ length: 12 }, () => null);
+	for (const [day, n] of byDay) {
+		const m = Number(day.slice(5, 7)) - 1;
+		monthDays[m]++;
+		if (!monthTop[m] || n > monthTop[m]!.txs) monthTop[m] = { day, txs: n };
+	}
 	const days = [...byDay.keys()].sort();
 	let streak = 0;
 	let run = 0;
@@ -327,6 +337,8 @@ export function stats(rows: Activity[]): Stats {
 		days: byDay.size,
 		busiestDay,
 		months,
+		monthDays,
+		monthTop,
 		busiestMonth: months.indexOf(Math.max(...months)),
 		inflow,
 		outflow,
