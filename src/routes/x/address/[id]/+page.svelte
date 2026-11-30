@@ -112,6 +112,7 @@
 	{#snippet actions()}
 		{#if stakeOfAddr}<a class="y-btn h-9" href="#/x/address/{stakeOfAddr}">Stake account</a>{/if}
 		<a class="y-btn h-9 border-brand/40 text-brand" href="#/flow/{id}" data-testid="follow-money">Follow the money</a>
+		{#if isStake || stakeOfAddr}<a class="y-btn h-9" href="#/wrapped/{id}" data-testid="wrapped-link">Wrapped 2026</a>{/if}
 	{/snippet}
 </PageHeader>
 
