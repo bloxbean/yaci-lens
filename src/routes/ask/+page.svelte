@@ -27,7 +27,7 @@
 	import { refuse } from '$lib/ask/guard';
 	import { parsePasted, toAnswer, type Answer } from '$lib/ask/answer';
 	import { copyPrompt, firstTurn, followUpTurn, repairTurn, resultBrief, type TipInfo } from '$lib/ask/prompt';
-	import { Conversation, MODELS, errorText, forgetKey, loadKey, loadPrefs, saveKey, savePrefs, type Effort, type Usage } from '$lib/ask/claude';
+	import { Conversation, MODELS, canRemember, errorText, forgetKey, loadKey, loadPrefs, saveKey, savePrefs, type Effort, type Usage } from '$lib/ask/claude';
 
 	/*
 	 * Ask Lens: a question in plain English becomes one DuckDB query, run in this browser, drawn as a chart.
@@ -93,9 +93,10 @@
 	];
 
 	onMount(() => {
-		const k = loadKey();
-		key = k.key;
-		remember = k.remembered;
+		void loadKey().then((k) => {
+			key = k.key;
+			remember = k.remembered;
+		});
 		try {
 			const m = localStorage.getItem(MODE);
 			if (m === 'key' || m === 'copy') mode = m;
@@ -126,13 +127,13 @@
 
 	function storeKey() {
 		key = keyDraft.trim();
-		saveKey(key, remember);
+		void saveKey(key, remember).then((ok) => (remember = ok));
 		keyDraft = '';
 		editingKey = false;
 	}
 
 	function dropKey() {
-		forgetKey();
+		void forgetKey();
 		key = '';
 		remember = false;
 		editingKey = true;
@@ -317,7 +318,7 @@
 	{#snippet actions()}
 		<InfoTip label="How Ask Lens works">
 			<p class="mb-1.5">Your question becomes one DuckDB query over the published Parquet data. The query runs in this browser, like everything in Lens, and the result is drawn as a chart.</p>
-			<p class="mb-1.5"><b class="text-ink">With your Claude API key</b>, this browser sends the question and a data guide (table and column descriptions, rules, examples) straight to Anthropic's API, billed to your account. A follow-up also sends the previous query and its first rows. Lens has no server: nobody else sees your key or questions.</p>
+			<p class="mb-1.5"><b class="text-ink">With your Claude API key</b>, this browser sends the question and a data guide (table and column descriptions, rules, examples) straight to Anthropic's API, billed to your account. A follow-up also sends the previous query and its first rows. Lens has no server: nobody else sees your key or questions. A remembered key is stored encrypted, with an encryption key this page can use but never read; browser extensions allowed on this site could still use it, so give the key a spending limit.</p>
 			<p class="mb-1.5"><b class="text-ink">Copy prompt</b> needs no key: paste the prompt into Claude.ai or any chatbot, then paste its reply back.</p>
 			<p>Always check the SQL: an answer can look right and still count the wrong thing. Generated queries can only read; anything else is refused.</p>
 		</InfoTip>
@@ -360,7 +361,7 @@
 				<input class="y-input h-10 min-w-0 flex-1 font-mono text-sm" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" bind:value={keyDraft} data-testid="key-input" />
 				<button class="y-btn y-btn-primary h-10 px-4" disabled={!keyDraft.trim()}>Use key</button>
 			</form>
-			<label class="mt-2 flex items-center gap-2 text-xs text-muted"><input type="checkbox" bind:checked={remember} />Remember on this device (stored in this browser's local storage; off: forgotten when you close the tab)</label>
+			<label class="mt-2 flex items-center gap-2 text-xs text-muted"><input type="checkbox" bind:checked={remember} disabled={!canRemember()} />Remember on this device (stored encrypted in this browser; off: forgotten when you close the tab)</label>
 			<p class="mt-2 flex items-start gap-1.5 text-xs text-amber"><TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0" />Only paste a key on a device you trust, and set a spending limit on it in the Anthropic console. No key? Use <button class="y-link" onclick={() => setMode('copy')}>Copy prompt</button> instead.</p>
 		</section>
 	{/if}

@@ -4,7 +4,7 @@ import { ANSWER_SCHEMA, toAnswer, type Answer } from './answer';
 /*
  * Ask Lens with the user's own Claude API key. The browser calls the Claude API directly: the key and the
  * conversation go only to Anthropic, never to BloxBean (Lens has no server). The key is kept in memory, or in this
- * browser's localStorage only when the user ticks "remember".
+ * browser only when the user ticks "remember", and then encrypted (see saveKey).
  */
 
 export interface ModelInfo {
@@ -22,33 +22,113 @@ export const MODELS: ModelInfo[] = [
 
 export type Effort = 'low' | 'medium' | 'high';
 
-const KEY = 'lens:claude-key';
+const PLAIN = 'lens:claude-key'; // older builds stored it in plain text: migrated on load
+const SEALED = 'lens:claude-key-sealed';
 const PREFS = 'lens:ask-prefs';
 
 let memoryKey = '';
 
-export function loadKey(): { key: string; remembered: boolean } {
+/*
+ * "Remember on this device" stores the API key encrypted at rest: AES-GCM with a browser-generated key that is
+ * non-extractable (page code can use it but never read its bytes) and kept in IndexedDB. The sealed key in
+ * localStorage is useless on its own (copied storage, synced profiles, a glance at devtools). It does not stop code
+ * running on this site, or an extension with access to it, from asking the browser to decrypt: nothing stored in a
+ * browser can, short of a passphrase typed each session.
+ */
+const IDB = 'yaci-lens-secrets';
+const STORE = 'keys';
+const WRAP = 'claude-api-key';
+
+function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+	return new Promise((resolve, reject) => {
+		const open = indexedDB.open(IDB, 1);
+		open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+		open.onerror = () => reject(open.error);
+		open.onsuccess = () => {
+			const db = open.result;
+			const req = run(db.transaction(STORE, mode).objectStore(STORE));
+			req.onsuccess = () => (resolve(req.result), db.close());
+			req.onerror = () => (reject(req.error), db.close());
+		};
+	});
+}
+
+async function wrapKey(create: boolean): Promise<CryptoKey | null> {
+	const k = await idb<CryptoKey | undefined>('readonly', (s) => s.get(WRAP));
+	if (k || !create) return k ?? null;
+	const fresh = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+	await idb('readwrite', (s) => s.put(fresh, WRAP));
+	return fresh;
+}
+
+const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function seal(text: string): Promise<string> {
+	const k = await wrapKey(true);
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k!, new TextEncoder().encode(text)));
+	return `v1.${b64(iv)}.${b64(ct)}`;
+}
+
+async function unseal(sealed: string): Promise<string | null> {
+	const [v, iv, ct] = sealed.split('.');
+	if (v !== 'v1' || !iv || !ct) return null;
+	const k = await wrapKey(false);
+	if (!k) return null;
+	const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, k, unb64(ct));
+	return new TextDecoder().decode(pt);
+}
+
+/** Whether this browser can keep the key encrypted (needs WebCrypto and IndexedDB). */
+export const canRemember = () => typeof indexedDB !== 'undefined' && !!globalThis.crypto?.subtle;
+
+export async function loadKey(): Promise<{ key: string; remembered: boolean }> {
 	try {
-		const k = localStorage.getItem(KEY);
-		if (k) return { key: k, remembered: true };
+		const plain = localStorage.getItem(PLAIN);
+		if (plain) {
+			// From an older build: seal it now and drop the plain copy.
+			localStorage.removeItem(PLAIN);
+			if (canRemember()) await saveKey(plain, true);
+			return { key: plain, remembered: canRemember() };
+		}
+		const sealed = localStorage.getItem(SEALED);
+		if (sealed) {
+			const key = await unseal(sealed);
+			if (key) return { key, remembered: true };
+			localStorage.removeItem(SEALED); // the encryption key is gone (site data cleared): the sealed copy is useless
+		}
 	} catch {
-		/* storage unavailable */
+		/* storage or crypto unavailable */
 	}
 	return { key: memoryKey, remembered: false };
 }
 
-export function saveKey(key: string, remember: boolean) {
+/** Keeps the key in memory, and sealed in this browser when `remember`. Returns whether it was remembered. */
+export async function saveKey(key: string, remember: boolean): Promise<boolean> {
 	memoryKey = key;
 	try {
-		if (remember && key) localStorage.setItem(KEY, key);
-		else localStorage.removeItem(KEY);
+		if (remember && key && canRemember()) {
+			localStorage.setItem(SEALED, await seal(key));
+			return true;
+		}
+		localStorage.removeItem(SEALED);
+		localStorage.removeItem(PLAIN);
 	} catch {
-		/* storage unavailable */
+		/* storage or crypto unavailable: memory only */
 	}
+	return false;
 }
 
-export function forgetKey() {
-	saveKey('', false);
+export async function forgetKey() {
+	memoryKey = '';
+	try {
+		localStorage.removeItem(SEALED);
+		localStorage.removeItem(PLAIN);
+		await idb('readwrite', (s) => s.delete(WRAP));
+	} catch {
+		/* nothing stored */
+	}
 }
 
 export function loadPrefs(): { model: string; effort: Effort } {
