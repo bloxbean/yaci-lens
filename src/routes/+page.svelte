@@ -9,6 +9,7 @@
 	import Server from '@lucide/svelte/icons/server';
 	import TerminalSquare from '@lucide/svelte/icons/square-terminal';
 	import Zap from '@lucide/svelte/icons/zap';
+	import Waypoints from '@lucide/svelte/icons/waypoints';
 	import Panel from '$lib/ui/Panel.svelte';
 	import Stat from '$lib/ui/Stat.svelte';
 	import Chart from '$lib/ui/Chart.svelte';
@@ -63,7 +64,10 @@
 			<a class="y-link" href="https://adastat.net" target="_blank" rel="noopener noreferrer">AdaStat</a>.
 		</p>
 	</div>
-	<a href="#/sql" class="y-btn y-btn-primary h-11 px-4"><TerminalSquare class="h-4 w-4" /> Query any table in SQL</a>
+	<div class="flex flex-wrap gap-2">
+		<a href="#/flow" class="y-btn h-11 px-4" data-testid="home-flow"><Waypoints class="h-4 w-4" /> Follow the money</a>
+		<a href="#/sql" class="y-btn y-btn-primary h-11 px-4"><TerminalSquare class="h-4 w-4" /> Query any table in SQL</a>
+	</div>
 </section>
 
 {#await data}

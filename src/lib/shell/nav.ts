@@ -16,6 +16,7 @@ import FileCode from '@lucide/svelte/icons/file-code';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import Fish from '@lucide/svelte/icons/fish';
 import Zap from '@lucide/svelte/icons/zap';
+import Waypoints from '@lucide/svelte/icons/waypoints';
 import { INDEX_URL, indexEnabled } from '$lib/indexdb/config';
 
 export interface NavItem {
@@ -45,7 +46,8 @@ export const NAV: NavGroup[] = [
 			{ label: 'Scripts', href: '/scripts', icon: FileCode, keywords: 'smart contracts plutus dapps registry' },
 			{ label: 'Pools', href: '/pools', icon: Server, keywords: 'stake pool spo' },
 			{ label: 'Staking', href: '/staking', icon: Layers, keywords: 'delegation certificates rewards withdrawals decentralisation pools stake' },
-			{ label: 'Whales', href: '/whales', icon: Fish, keywords: 'largest stake accounts holders rich list balances' }
+			{ label: 'Whales', href: '/whales', icon: Fish, keywords: 'largest stake accounts holders rich list balances' },
+			{ label: 'Follow the money', href: '/flow', icon: Waypoints, keywords: 'trace flow graph funds where did it go transaction graph path wallets', match: ['/x/graph'] }
 		]
 	},
 	{

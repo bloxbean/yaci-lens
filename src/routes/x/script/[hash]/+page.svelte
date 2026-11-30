@@ -159,7 +159,7 @@
 									<td>
 										{#if o.inline || o.datum}<button class="text-xs text-brand hover:underline" onclick={() => showDatum(o)}>{o.inline ? 'inline' : `${o.datum?.slice(0, 8)}…`}</button>{:else}<span class="text-xs text-faint">none</span>{/if}
 									</td>
-									<td class="px-4">{#if !spent.has(`${o.tx}#${o.idx}`)}<span class="text-xs text-faint">…</span>{:else if spent.get(`${o.tx}#${o.idx}`)}<Hash value={spent.get(`${o.tx}#${o.idx}`) ?? ''} href="#/x/graph/{spent.get(`${o.tx}#${o.idx}`)}" head={8} tail={4} />{:else}<Badge tone="ok">unspent</Badge>{/if}</td>
+									<td class="px-4">{#if !spent.has(`${o.tx}#${o.idx}`)}<span class="text-xs text-faint">…</span>{:else if spent.get(`${o.tx}#${o.idx}`)}<Hash value={spent.get(`${o.tx}#${o.idx}`) ?? ''} href="#/transactions/{spent.get(`${o.tx}#${o.idx}`)}" head={8} tail={4} />{:else}<Badge tone="ok">unspent</Badge>{/if}</td>
 								</tr>
 								{#if datum?.key === `${o.tx}#${o.idx}`}
 									<tr><td colspan="5" class="bg-bg-2 px-4 py-3">

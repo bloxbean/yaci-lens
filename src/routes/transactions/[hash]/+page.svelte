@@ -7,6 +7,7 @@
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Flame from '@lucide/svelte/icons/flame';
 	import GitFork from '@lucide/svelte/icons/git-fork';
+	import Waypoints from '@lucide/svelte/icons/waypoints';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -287,7 +288,7 @@
 				{#if r.script_datahash}
 					<a class="y-btn h-8 text-xs" href="#/transactions/{txHash}/fork?date={date}" title="Change redeemers, datums, signers or outputs and re-run every script"><GitFork class="h-3.5 w-3.5" />Fork in the lab</a>
 				{/if}
-				{#if indexed}<a class="y-btn h-8 text-xs" href="#/x/graph/{txHash}" title="Transaction graph (experimental indexed lookup)">Graph</a>{/if}
+				{#if indexed}<a class="y-btn h-8 border-brand/40 text-xs text-brand" href="#/flow/{txHash}" title="Where the money came from and where it went" data-testid="follow-money"><Waypoints class="h-3.5 w-3.5" />Follow the money</a>{/if}
 				<span class="flex">
 					<button class="y-icon-btn h-8 w-8" title="Previous transaction" aria-label="Previous transaction" onclick={() => step(r, date!, -1)}><ChevronLeft class="h-4 w-4" /></button>
 					<button class="y-icon-btn h-8 w-8" title="Next transaction" aria-label="Next transaction" onclick={() => step(r, date!, 1)}><ChevronRight class="h-4 w-4" /></button>

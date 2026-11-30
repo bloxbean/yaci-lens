@@ -111,6 +111,7 @@
 	<div class="text-xs text-muted"><Hash value={id} full /></div>
 	{#snippet actions()}
 		{#if stakeOfAddr}<a class="y-btn h-9" href="#/x/address/{stakeOfAddr}">Stake account</a>{/if}
+		<a class="y-btn h-9 border-brand/40 text-brand" href="#/flow/{id}" data-testid="follow-money">Follow the money</a>
 	{/snippet}
 </PageHeader>
 
@@ -164,7 +165,7 @@
 							{#each txs.st.rows as a (a.tx + a.slot)}
 								<tr>
 									<td class="whitespace-nowrap px-4 py-2 font-mono text-xs text-muted">{time(a.slot)}</td>
-									<td><Hash value={a.tx} href="#/transactions/{a.tx}" /> <a class="text-xs text-faint hover:text-brand" href="#/x/graph/{a.tx}">graph</a>{#if a.invalid} <Badge tone="bad">failed</Badge>{/if}</td>
+									<td><Hash value={a.tx} href="#/transactions/{a.tx}" /> <a class="text-xs text-faint hover:text-brand" href="#/flow/{a.tx}">follow</a>{#if a.invalid} <Badge tone="bad">failed</Badge>{/if}</td>
 									<td class="text-right font-mono text-xs">{a.recv ? ada(a.recv) : ''}</td>
 									<td class="text-right font-mono text-xs">{a.sent ? ada(a.sent) : ''}</td>
 									<td class="px-4 text-right font-mono text-xs {net(a) < 0 ? 'text-danger' : 'text-mint'}">{net(a) > 0 ? '+' : ''}{ada(net(a))}</td>

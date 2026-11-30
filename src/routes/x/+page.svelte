@@ -51,7 +51,7 @@
 		spent = null;
 		const mod = await svc;
 		if (/^[0-9a-f]{64}[#:]\d+$/i.test(s)) spent = mod.findSpendingTransaction(s);
-		else if (/^[0-9a-f]{64}$/i.test(s)) goto(`#/x/graph/${s.toLowerCase()}`);
+		else if (/^[0-9a-f]{64}$/i.test(s)) goto(`#/flow/${s.toLowerCase()}`);
 		else if (/^(addr|stake)(_test)?1[0-9a-z]+$/i.test(s) || /^(Ae2|DdzFF)[1-9A-HJ-NP-Za-km-z]+$/.test(s)) goto(`#/x/address/${s}`);
 		else if (/^[0-9a-f]{56}$/i.test(s)) goto(`#/x/script/${s.toLowerCase()}`);
 		else if (/^[0-9a-f]{58,120}$/i.test(s)) goto(`#/x/holders/${s.toLowerCase()}`);
