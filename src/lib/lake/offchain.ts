@@ -93,6 +93,18 @@ export function poolLabel(m: PoolMeta | undefined | null): string | null {
 const GATEWAYS = ['https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/', 'https://gateway.pinata.cloud/ipfs/'];
 
 /** Browser-loadable URLs for an on-chain link (ipfs:// through public gateways; http:// would be mixed content). */
+/**
+ * A link target for a URL that came from chain or registry data (pool homepages, anchors, token and dApp registries):
+ * https:// or http:// as is, ipfs:// through a gateway, anything else (javascript:, data:, …) null, so data can never
+ * put a script URL into a link.
+ */
+export function safeHref(url: string | null | undefined): string | null {
+	if (!url) return null;
+	const u = url.trim();
+	if (/^https?:\/\/[^\s]+$/i.test(u)) return u;
+	return httpUrls(u)[0] ?? null;
+}
+
 export function httpUrls(url: string | null | undefined): string[] {
 	if (!url) return [];
 	const u = url.trim();

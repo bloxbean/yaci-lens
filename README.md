@@ -207,6 +207,11 @@ Publish your own Yaci Store analytics export (DuckLake with a DuckDB catalog) wi
 two variables above pointing at it. The data you publish is yours to license: set the publisher's `DATASET_*`
 settings, and Yaci Lens shows what your `metadata.json` declares.
 
+**Content Security Policy.** The built site carries a CSP (`<meta>` tag, set in `svelte.config.js`): scripts only from
+the site itself (plus jsDelivr for DuckDB-WASM's worker), network requests over https. Data hosts given over plain
+`http://` in the `VITE_LENS_*` variables at build time are allowed automatically; anything else new (another script
+host, an http API) has to be added to `kit.csp.directives`.
+
 ## Project layout
 
 ```
