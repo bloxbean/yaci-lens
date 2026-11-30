@@ -62,6 +62,13 @@ Browser: Yaci Lens (static) ── DuckDB-WASM ── ATTACH catalog.ducklake �
 - **Whales**: the 1,000 largest stake accounts by ADA held under their stake key, delegating or not: share of all
   stake, 7- and 30-day change, pool and DRep, unwithdrawn rewards, and whether they moved in the last 24 hours, 7 or
   30 days; how much the top 10 / 100 hold over time, and how many accounts hold 1k … 100M+ ADA.
+- **Follow the money** (`#/flow`, needs the indexed lookups below): start from a transaction, an address or a stake
+  address and follow where ADA came from and where it went, hop by hop, the largest flows first. Two views: a graph
+  of transactions (arrow thickness by ADA, change shown dashed, dApp names on scripts) and a Sankey of ADA moving
+  between wallets (grouped by stake key) and dApp contracts. Addresses can start from their biggest recent move,
+  their latest transaction or their current balance (unspent outputs, newest first). Play the flow in time order,
+  find a path to another transaction or address (a bounded search over the largest flows), share a link that
+  rebuilds the graph, or export it as a PNG. Links come from the SQLite `utxo` index, receivers from the lake.
 - **Governance**: DRep power over time and its concentration, votes by role and action type, every DRep's
   participation and record (agreement with outcomes, SPOs and the committee), and a page per action with votes by
   body, the stake-weighted DRep tally and every voter.
@@ -148,7 +155,8 @@ DuckDB-WASM stays the analytics engine and still reads the details from the lake
 - The top search box uses the indexes when they are there: transaction pages find their day through the SQLite
   `tx` table (the Parquet tx index is the fallback), addresses and stake addresses open their activity, and free
   text searches every name (pools, DReps, proposals, dApps, tokens) on `#/x/search`.
-- Pages: `#/x` (status, chain-point check, lookup), `#/x/graph/<tx>` (transaction graph), `#/x/address/<addr1…|stake1…>`
+- Pages: `#/x` (status, chain-point check, lookup), `#/flow/<tx|addr1…|stake1…>` (Follow the money; the old
+  `#/x/graph/<tx>` links redirect there), `#/x/address/<addr1…|stake1…>`
   (activity, a stake credential's addresses and certificates), `#/x/script/<hash>` (executions, state outputs and
   datums), `#/x/holders/<unit>` (holders at the tip), name search on `#/x`; a spent-by panel on transaction pages.
 - How it reads: `src/lib/indexdb/http-vfs.ts` is a read-only SQLite VFS doing synchronous range requests in a
@@ -199,6 +207,7 @@ settings, and Yaci Lens shows what your `metadata.json` declares.
 src/lib/lake/      DuckDB-WASM session, lake state, summary pack, catalog, examples, assets, votes, replay loader
 src/lib/charts/    SeriesChart, BarList, SplitBar, RangePicker (series colours validated per theme)
 src/lib/dashboards/ Dashboard lab: store (IndexedDB), runner, widgets, templates
+src/lib/flow/      Follow the money: graph model, receivers from the lake, layouts, views, path search, PNG export
 src/lib/api/       lake-backed stand-in for Yaci Store's REST client (used by the julc code)
 src/lib/julc/      julc engine, validator lab, UPLC debugger, replay pipeline (forked from Yaci Viewer)
 src/lib/shell/     sidebar, top bar, search, data badge (from Yaci Viewer)

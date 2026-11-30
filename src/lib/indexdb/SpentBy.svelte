@@ -16,7 +16,7 @@
 </script>
 
 <Panel title="Outputs: spent by" sub="indexed lookup (experimental) · at the published tip" class="mb-6">
-	{#snippet actions()}<a class="y-btn h-8 text-xs" href="#/x/graph/{hash}">Graph</a>{/snippet}
+	{#snippet actions()}<a class="y-btn h-8 text-xs" href="#/flow/{hash}">Follow the money</a>{/snippet}
 	{#await data}
 		<Skeleton rows={2} />
 	{:then r}

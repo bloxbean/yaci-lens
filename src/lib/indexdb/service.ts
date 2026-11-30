@@ -327,6 +327,8 @@ export interface TxLinks {
 	unspent: number[];
 	/** Spending transactions of other txs sharing this one's 8-byte prefix were dropped (prefix collisions). */
 	ambiguous: boolean;
+	/** The linked transactions (parents and spenders) that were resolved, by full hash. */
+	txs: Map<string, TxInfo>;
 }
 
 /** One graph node: the transaction, the transactions that spent its outputs, and the outputs it spent. */
@@ -342,10 +344,13 @@ export async function txLinks(hash: string, meter = new Meter()): Promise<Measur
 	for (const r of pars) if (Number(r.slot) < cut) hints.set(String(r.out8), Number(r.slot));
 	const full = await txByPrefix([...kids.map((r) => String(r.by8)), ...pars.map((r) => String(r.out8))], meter, hints);
 	let ambiguous = false;
+	const txs = new Map<string, TxInfo>();
 	const pick = (prefix: string, pred: (t: TxInfo) => boolean) => {
 		const c = full.get(prefix) ?? [];
 		if (c.length > 1) ambiguous = true;
-		return c.find(pred) ?? c[0];
+		const t = c.find(pred) ?? c[0];
+		if (t) txs.set(t.hash, t);
+		return t;
 	};
 	const children: Edge[] = kids.map((r) => ({
 		outTx: h,
@@ -368,7 +373,7 @@ export async function txLinks(hash: string, meter = new Meter()): Promise<Measur
 	if (mine.length !== children.length) ambiguous = true;
 	const spent = new Set(mine.map((c) => c.outIdx));
 	const unspent = tx?.outs != null ? Array.from({ length: tx.outs }, (_, i) => i).filter((i) => !spent.has(i)) : [];
-	return meter.done({ tx, children: mine, parents, unspent, ambiguous });
+	return meter.done({ tx, children: mine, parents, unspent, ambiguous, txs });
 }
 
 /** Whether an output (tx#index) was spent at the published tip, and by which transaction. */
