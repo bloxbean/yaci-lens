@@ -10,7 +10,8 @@
 	 * Lookup box: block number, epoch ("e600"), transaction hash, governance action (hash#index), pool id
 	 * (pool1…), DRep id (drep1…), asset fingerprint (asset1…) or unit, and a 56-hex hash, which is looked up as a
 	 * pool, a Plutus script, a minting policy or a DRep (whichever exists). Other text searches tokens by name.
-	 * Transaction hashes open the transaction page, which finds the day through the tx index.
+	 * Transaction hashes (64 hex: checked before asset units, which can be 64 hex too) open the transaction page,
+	 * which finds the day through the tx index.
 	 */
 	let q = $state('');
 	let input: HTMLInputElement;
@@ -24,6 +25,25 @@
 		return nav(`/pools/${h}`);
 	}
 
+	/*
+	 * 64 hex characters: a transaction hash, or (rarely) an asset unit with a 4-byte name. A transaction unless the
+	 * tx index (when published) says there is no such transaction and an asset with that unit exists.
+	 */
+	async function hash64(h: string) {
+		try {
+			if (indexEnabled() && (await indexed())) {
+				const svc = await import('$lib/indexdb/service');
+				if (!(await svc.txByHash([h])).data.has(h)) {
+					const { assetByUnit } = await import('$lib/lake/assets');
+					if (await assetByUnit(h).catch(() => null)) return nav(`/assets/unit/${h}`);
+				}
+			}
+		} catch {
+			/* the transaction page finds out */
+		}
+		nav(`/transactions/${h}`);
+	}
+
 	function go(e: SubmitEvent) {
 		e.preventDefault();
 		const s = q.trim();
@@ -31,6 +51,7 @@
 		const action = /^([0-9a-f]{64})[#_](\d+)$/i.exec(s);
 		if (action) return nav(`/governance/actions/${action[1].toLowerCase()}/${action[2]}`);
 		if (/^asset1[0-9a-z]{38}$/i.test(s)) return nav(`/assets/fingerprint/${s.toLowerCase()}`);
+		if (/^[0-9a-f]{64}$/i.test(s)) return void hash64(s.toLowerCase());
 		if (/^[0-9a-f]{58,120}$/i.test(s) && s.length % 2 === 0) return nav(`/assets/unit/${s.toLowerCase()}`);
 		const epoch = /^e(?:poch)?\s*(\d+)$/i.exec(s);
 		if (epoch) return nav(`/epochs/${epoch[1]}`);
@@ -41,7 +62,6 @@
 		if (s.startsWith('pool1') && bech32Decode(s)) return nav(`/pools/${s}`);
 		if (/^[0-9a-f]{56}$/i.test(s)) return void hash56(s.toLowerCase());
 		if (/^drep1[0-9a-z]+$/i.test(s) && bech32Decode(s)) return nav(`/governance/dreps/${s.toLowerCase()}`);
-		if (/^[0-9a-f]{64}$/i.test(s)) return nav(`/transactions/${s.toLowerCase()}`);
 		// EXPERIMENTAL indexed lookups (only when the indexes are published): addresses and stake addresses have
 		// activity pages, and free text searches every name (pools, DReps, proposals, dApps, tokens)
 		const isAddress = /^(addr|stake)(_test)?1[0-9a-z]{20,}$/i.test(s) || /^(Ae2|DdzFF)[1-9A-HJ-NP-Za-km-z]{20,}$/.test(s);
