@@ -1,0 +1,1 @@
+import"./NZTpNUN0.js";import{s as t,r as a}from"./DDTnxHWB.js";import{I as n}from"./DTepe2tZ.js";var p=new Set(["$$slots","$$events","$$legacy"]);function m(o,r){let e=a(r,p);const s={name:"arrow-down",size:24,node:[["path",{d:"M12 5v14"}],["path",{d:"m19 12-7 7-7-7"}]]};n(o,t(()=>e,{get icon(){return s}}))}export{m as A};
