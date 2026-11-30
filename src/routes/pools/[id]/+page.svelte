@@ -17,7 +17,7 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import { poolMeta, poolLabel } from '$lib/lake/offchain';
+	import { poolMeta, poolLabel, safeHref } from '$lib/lake/offchain';
 	import PoolHistory from '$lib/pools/PoolHistory.svelte';
 	import PoolDelegators from '$lib/indexdb/PoolDelegators.svelte';
 	import { indexEnabled } from '$lib/indexdb/config';
@@ -78,7 +78,7 @@ GROUP BY 1 ORDER BY 1`;
 		{#if hash}<Hash value={poolBech32(hash)} full />{/if}
 		{#if m?.description && m.hash_ok !== false}<p class="mt-2 max-w-3xl text-sm text-muted">{m.description}</p>{/if}
 		{#snippet actions()}
-			{#if m?.homepage && m.hash_ok !== false}<a class="y-btn h-9" href={m.homepage} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink class="h-4 w-4" />Website</a>{/if}
+			{#if safeHref(m?.homepage) && m?.hash_ok !== false}<a class="y-btn h-9" href={safeHref(m?.homepage)} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink class="h-4 w-4" />Website</a>{/if}
 		{/snippet}
 	</PageHeader>
 {/await}
@@ -100,7 +100,7 @@ GROUP BY 1 ORDER BY 1`;
 				<dl class="grid gap-x-10 gap-y-4 md:grid-cols-2">
 					<KV label="Pool hash"><Hash value={p.pool_hash} /></KV>
 					<KV label="Metadata">
-						{#if p.metadata_url}<a class="y-link break-all" href={p.metadata_url} target="_blank" rel="noopener noreferrer nofollow">{p.metadata_url}</a>{:else}—{/if}
+						{#if safeHref(p.metadata_url)}<a class="y-link break-all" href={safeHref(p.metadata_url)} target="_blank" rel="noopener noreferrer nofollow">{p.metadata_url}</a>{:else}—{/if}
 						{#await data.meta then m}
 							{#if m?.fetched && m.hash_ok}<span class="mt-1 flex items-center gap-1 text-xs text-mint"><ShieldCheck class="h-3.5 w-3.5" />Hash matches the chain</span>
 							{:else if m?.fetched && m.hash_ok === false}<span class="mt-1 flex items-center gap-1 text-xs text-danger"><ShieldAlert class="h-3.5 w-3.5" />The file changed since it was registered (hash mismatch); its fields are not shown</span>

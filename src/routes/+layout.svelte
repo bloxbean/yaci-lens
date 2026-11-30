@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/lake/offchain';
 	import '@fontsource-variable/inter';
 	import '@fontsource-variable/space-grotesk';
 	import '@fontsource-variable/jetbrains-mono';
@@ -54,8 +55,8 @@
 				Software: <a class="y-link" href="https://github.com/bloxbean/yaci-lens/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> ·
 				{#if dataset.info?.license}
 					{@const d = dataset.info}
-					{#if d.source}<a class="y-link" href={d.source} target="_blank" rel="noopener noreferrer">{d.name ?? 'Data'}</a>{:else}{d.name ?? 'Data'}{/if}:
-					{#if d.licenseUrl}<a class="y-link" href={d.licenseUrl} target="_blank" rel="noopener noreferrer license" title={d.licenseName}>{shortLicense(d.license ?? '')}</a
+					{#if safeHref(d.source)}<a class="y-link" href={safeHref(d.source)} target="_blank" rel="noopener noreferrer">{d.name ?? 'Data'}</a>{:else}{d.name ?? 'Data'}{/if}:
+					{#if safeHref(d.licenseUrl)}<a class="y-link" href={safeHref(d.licenseUrl)} target="_blank" rel="noopener noreferrer license" title={d.licenseName}>{shortLicense(d.license ?? '')}</a
 						>{:else}<span title={d.licenseName}>{shortLicense(d.license ?? '')}</span>{/if}
 				{:else}
 					Data: <a class="y-link" href="#/about">{dataset.info?.name ?? dataset.host}</a>

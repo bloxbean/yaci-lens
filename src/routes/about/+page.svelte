@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/lake/offchain';
 	import Info from '@lucide/svelte/icons/info';
 	import Check from '@lucide/svelte/icons/check';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -102,10 +103,10 @@
 							Reading the data source's description…
 						{:else if dataset.info?.license}
 							{@const d = dataset.info}
-							Published{d.publisher ? ` by ${d.publisher}` : ''}{#if d.source}&nbsp;at <a class="y-link" href={d.source} target="_blank" rel="noopener noreferrer">{d.source}</a>{/if}
-							under the {#if d.licenseUrl}<a class="y-link" href={d.licenseUrl} target="_blank" rel="noopener noreferrer license">{d.licenseName}</a>{:else}{d.licenseName}{/if}, as the
-							data source declares{#if d.noticeUrl}&nbsp;in its <a class="y-link" href={d.noticeUrl} target="_blank" rel="noopener noreferrer">notice</a>{/if}.
-							{#if d.licenseFileUrl}The <a class="y-link" href={d.licenseFileUrl} target="_blank" rel="noopener noreferrer">full license text</a> governs; this summary does not change it.{/if}
+							Published{d.publisher ? ` by ${d.publisher}` : ''}{#if safeHref(d.source)}&nbsp;at <a class="y-link" href={safeHref(d.source)} target="_blank" rel="noopener noreferrer">{d.source}</a>{/if}
+							under the {#if safeHref(d.licenseUrl)}<a class="y-link" href={safeHref(d.licenseUrl)} target="_blank" rel="noopener noreferrer license">{d.licenseName}</a>{:else}{d.licenseName}{/if}, as the
+							data source declares{#if safeHref(d.noticeUrl)}&nbsp;in its <a class="y-link" href={safeHref(d.noticeUrl)} target="_blank" rel="noopener noreferrer">notice</a>{/if}.
+							{#if safeHref(d.licenseFileUrl)}The <a class="y-link" href={safeHref(d.licenseFileUrl)} target="_blank" rel="noopener noreferrer">full license text</a> governs; this summary does not change it.{/if}
 							{#if d.attributionText}
 								<span class="mt-2 block">Suggested credit when you use the data:</span>
 								<span class="mt-1 block rounded-lg border border-line bg-surface-2 px-3 py-2 text-ink">{d.attributionText}</span>
@@ -116,7 +117,7 @@
 							</span>
 						{:else}
 							{#if dataset.info?.noticeUrl}
-								This data source does not declare a data license (<a class="y-link" href={dataset.info.noticeUrl} target="_blank" rel="noopener noreferrer">notice</a>).
+								This data source does not declare a data license (<a class="y-link" href={safeHref(dataset.info.noticeUrl)} target="_blank" rel="noopener noreferrer">notice</a>).
 							{:else}
 								This data source (<code>{dataset.host}</code>) does not publish a description of its license.
 							{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/lake/offchain';
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -112,7 +113,7 @@ WHERE date = DATE '${new Date(t.last_date).toISOString().slice(0, 10)}' AND scri
 	{/if}
 	{#snippet actions()}
 		{#await totals then t}{#if t}<Badge tone="violet">{PLUTUS[t.script_type] ?? 'Plutus'}</Badge>{/if}{/await}
-		{#if label?.url}<a class="y-btn h-8 text-xs" href={label.url} target="_blank" rel="noopener noreferrer nofollow">Website<ExternalLink class="h-3.5 w-3.5" /></a>{/if}
+		{#if safeHref(label?.url)}<a class="y-btn h-8 text-xs" href={safeHref(label?.url)} target="_blank" rel="noopener noreferrer nofollow">Website<ExternalLink class="h-3.5 w-3.5" /></a>{/if}
 		<a class="y-btn y-btn-primary h-8 text-xs" href="#/lab?script={hash}"><FlaskConical class="h-3.5 w-3.5" />Open in the validator lab</a>
 	{/snippet}
 </PageHeader>
