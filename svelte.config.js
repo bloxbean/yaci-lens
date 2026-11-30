@@ -1,10 +1,13 @@
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { loadEnv } from 'vite';
 
 const dev = process.argv.includes('dev');
+// The same variables Vite gives the app: the shell, plus .env / .env.local / .env.[mode] files.
+const env = { ...loadEnv(dev ? 'development' : 'production', process.cwd(), 'VITE_LENS_'), ...process.env };
 // Data hosts configured over plain http (e.g. a local MinIO): allowed explicitly, since connect-src is https: only.
 const httpData = ['VITE_LENS_CATALOG_URL', 'VITE_LENS_SUMMARY_URL', 'VITE_LENS_INDEX_URL', 'VITE_LENS_DATA_METADATA_URL']
-	.map((k) => process.env[k])
+	.map((k) => env[k])
 	.filter((u) => u && /^http:\/\//i.test(u))
 	.map((u) => new URL(u).origin);
 
