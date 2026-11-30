@@ -1,0 +1,1 @@
+import"../chunks/NZTpNUN0.js";import{p,m as t,a as r}from"../chunks/BtzADDb4.js";import{p as e}from"../chunks/D5Z17Ass.js";import{g as s}from"../chunks/ByZS3uXp.js";function h(m,o){p(o,!0),t(()=>{const a=(e.params.hash??"").split("?")[0].toLowerCase();s(`#/flow/${a}`,{replaceState:!0})}),r()}export{h as component};
