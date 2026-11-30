@@ -78,6 +78,8 @@ jobs:
     name: Build ${{ needs.version.outputs.version }}
     needs: [version, approve]
     runs-on: ubuntu-latest
+    outputs:
+      cname: ${{ steps.site.outputs.cname }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,7 +91,28 @@ jobs:
       - run: npm ci
       - run: npm audit signatures
       - run: npm run check
+      # Where the site is served from. This repository: lens.yaci.xyz. A fork: its own custom domain if it sets the
+      # PAGES_CNAME repository variable, else https://<owner>.github.io/<repo>/ (built with that folder as base path).
+      - id: site
+        name: Where the site is hosted
+        shell: bash
+        env:
+          REPO: ${{ github.repository }}
+          NAME: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+        run: |
+          set -euo pipefail
+          if [ "$REPO" = "bloxbean/yaci-lens" ]; then cname="lens.yaci.xyz"; else cname="${PAGES_CNAME:-}"; fi
+          user_site=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
+          owner_site=$(echo "$OWNER.github.io" | tr '[:upper:]' '[:lower:]')
+          if [ -n "$cname" ] || [ "$user_site" = "$owner_site" ]; then base=""; else base="/$NAME"; fi
+          echo "cname=$cname" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Site: ${cname:-$OWNER.github.io}${base}/"
       - run: npm run build
+        env:
+          BASE_PATH: ${{ steps.site.outputs.base }}
       - uses: actions/upload-artifact@v4
         with:
           name: site
@@ -116,7 +139,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: ./site
-          cname: lens.yaci.xyz
+          cname: ${{ needs.build.outputs.cname }}
           enable_jekyll: false
           full_commit_message: Release ${{ needs.version.outputs.version }} (${{ github.sha }})
 

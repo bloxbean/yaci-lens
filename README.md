@@ -145,6 +145,7 @@ on any static host without rewrite rules.
 | `VITE_LENS_SUMMARY_URL` | `https://data.bloxbean.org/mainnet/v1/summary/` |
 | `VITE_LENS_INDEX_URL` | `indexes/` next to the summary pack (`https://data.bloxbean.org/mainnet/v1/indexes/`): SQLite indexes, see below; `off` turns them off |
 | `VITE_LENS_DATA_METADATA_URL` | `metadata.json` next to the catalog: the data source's name, publisher and data license, shown in the footer and on the About page |
+| `BASE_PATH` | empty: the site is served from a domain root. Set `/<folder>` to host it in a folder, e.g. `BASE_PATH=/yaci-lens` for `https://<you>.github.io/yaci-lens/` (the release workflow sets it for forks) |
 
 ### Experimental: indexed lookups (SQLite-WASM)
 
@@ -186,8 +187,10 @@ Yaci Lens is open-source software under the MIT license, and everything it needs
 3. **Pick the data**: keep BloxBean's public mainnet data (the default), or publish your own Yaci Store export
    with [Yaci Lens Publisher](https://github.com/bloxbean/yaci-lens-publisher) and set `VITE_LENS_CATALOG_URL` and
    `VITE_LENS_SUMMARY_URL` (see [Configuration](#configuration)).
-4. **Deploy**: enable GitHub Pages in your fork (source "GitHub Actions"); every push to `main` publishes your
-   version at `https://<you>.github.io/<repo>/`. No servers, no API keys.
+4. **Deploy**: in your fork, enable Actions, run the **Release** workflow once (Actions → Release → Run workflow), then
+   set Pages to deploy from the `gh-pages` branch. Your version is live at `https://<you>.github.io/<repo>/`; later
+   releases run when `version` in `package.json` changes, or by hand. For a custom domain, set the repository
+   variable `PAGES_CNAME` (e.g. `lens.example.org`) before releasing. No servers, no API keys.
 
 **Contribute to Yaci Lens.** Ideas, bug reports and pull requests are welcome: new explorer pages and charts,
 dashboard templates, better SQL examples, fixes, and docs. Open an issue to discuss a bigger change first.
