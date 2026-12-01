@@ -330,41 +330,28 @@
 <div class="mx-auto flex max-w-4xl flex-col gap-5">
 	<!-- How to get the query -->
 	<div class="flex flex-wrap items-center gap-2">
-		<div class="flex rounded-xl border border-line p-0.5" role="tablist">
-			<button role="tab" aria-selected={mode === 'key'} class="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm {mode === 'key' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('key')} data-testid="mode-key"><KeyRound class="h-4 w-4" />Your Claude API key</button>
-			<button role="tab" aria-selected={mode === 'copy'} class="flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm {mode === 'copy' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('copy')} data-testid="mode-copy"><Clipboard class="h-4 w-4" />Copy prompt (any chatbot, no key)</button>
+		<div class="grid w-full grid-cols-2 rounded-xl border border-line p-0.5 sm:flex sm:w-auto" role="tablist">
+			<button role="tab" aria-selected={mode === 'key'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {mode === 'key' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('key')} data-testid="mode-key"><KeyRound class="h-4 w-4 shrink-0" /><span class="hidden sm:inline">Your Claude API key</span><span class="sm:hidden">Claude API key</span></button>
+			<button role="tab" aria-selected={mode === 'copy'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {mode === 'copy' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('copy')} data-testid="mode-copy"><Clipboard class="h-4 w-4 shrink-0" /><span>Copy prompt<span class="hidden sm:inline"> (any chatbot, no key)</span></span></button>
 		</div>
 		{#if mode === 'key' && key && !editingKey}
-			<span class="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted">
-				<select class="y-input h-8 w-auto py-0 text-xs" value={model} onchange={(e) => setModel(e.currentTarget.value)} aria-label="Model">
+			<span class="flex w-full flex-wrap items-center gap-2 text-xs text-muted sm:ml-auto sm:w-auto">
+				<span class="flex w-full gap-2 sm:w-auto">
+					<select class="y-input h-9 min-w-0 flex-1 py-0 text-base sm:h-8 sm:w-auto sm:flex-none sm:text-xs" value={model} onchange={(e) => setModel(e.currentTarget.value)} aria-label="Model">
 					{#each MODELS as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 				</select>
-				<select class="y-input h-8 w-auto py-0 text-xs" bind:value={effort} onchange={() => savePrefs({ model, effort })} aria-label="Effort">
+				<select class="y-input h-9 w-32 shrink-0 py-0 text-base sm:h-8 sm:w-auto sm:text-xs" bind:value={effort} onchange={() => savePrefs({ model, effort })} aria-label="Effort">
 					<option value="low">Quick</option>
 					<option value="medium">Normal</option>
 					<option value="high">Thorough</option>
 				</select>
+				</span>
 				<span class="font-mono">key ····{key.slice(-4)}</span>
 				<button class="y-link" onclick={() => (editingKey = true)}>change</button>
 				<button class="y-link" onclick={dropKey} data-testid="forget-key">forget</button>
 			</span>
 		{/if}
 	</div>
-
-	{#if mode === 'key' && (!key || editingKey)}
-		<section class="y-panel p-5" data-testid="key-panel">
-			<h2 class="mb-1 font-semibold">Use your own Claude API key</h2>
-			<p class="mb-3 text-sm text-muted">
-				Get one on <a class="y-link" href="https://console.anthropic.com/" target="_blank" rel="noreferrer">console.anthropic.com</a>. This browser calls Anthropic's API directly with it and you pay Anthropic for what you use, typically a few cents per question with Opus (less with Haiku). Lens has no server, so the key never reaches BloxBean.
-			</p>
-			<form class="flex flex-col gap-2 sm:flex-row" onsubmit={(e) => (e.preventDefault(), storeKey())}>
-				<input class="y-input h-10 min-w-0 flex-1 font-mono text-sm" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" bind:value={keyDraft} data-testid="key-input" />
-				<button class="y-btn y-btn-primary h-10 px-4" disabled={!keyDraft.trim()}>Use key</button>
-			</form>
-			<label class="mt-2 flex items-center gap-2 text-xs text-muted"><input type="checkbox" bind:checked={remember} disabled={!canRemember()} />Remember on this device (stored encrypted in this browser; off: forgotten when you close the tab)</label>
-			<p class="mt-2 flex items-start gap-1.5 text-xs text-amber"><TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0" />Only paste a key on a device you trust, and set a spending limit on it in the Anthropic console. No key? Use <button class="y-link" onclick={() => setMode('copy')}>Copy prompt</button> instead.</p>
-		</section>
-	{/if}
 
 	<!-- The thread -->
 	{#each turns as t (t.id)}
@@ -382,7 +369,7 @@
 				{#if t.apiError}<div class="m-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{t.apiError}</div>{/if}
 				{#if t.answer && t.status !== 'asking'}
 					{@const a = t.answer}
-					<div class="border-b border-line px-5 py-4">
+					<div class="border-b border-line px-4 py-4 sm:px-5">
 						<div class="flex flex-wrap items-start gap-2">
 							<h3 class="min-w-0 flex-1 font-display text-lg font-semibold" data-testid="answer-title">{a.title}</h3>
 							{#if t.source === 'pasted'}<span class="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">from your chatbot</span>{:else if t.source === 'link'}<span class="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">shared link</span>{/if}
@@ -399,23 +386,23 @@
 					{:else if t.error}
 						<div class="m-4 whitespace-pre-wrap rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 font-mono text-xs text-danger" data-testid="answer-error">{t.error}</div>
 					{:else if r}
-						<div class="flex items-center gap-2 px-5 pt-3 text-xs text-muted">
+						<div class="flex items-center gap-2 px-4 pt-3 text-xs text-muted sm:px-5">
 							<div class="flex rounded-lg border border-line p-0.5">
 								<button class="flex h-7 items-center gap-1.5 rounded-md px-2.5 {t.view === 'chart' ? 'bg-surface-2 text-ink' : ''}" onclick={() => (t.view = 'chart')}><ChartColumn class="h-3.5 w-3.5" />Chart</button>
 								<button class="flex h-7 items-center gap-1.5 rounded-md px-2.5 {t.view === 'table' ? 'bg-surface-2 text-ink' : ''}" onclick={() => (t.view = 'table')}><TableIcon class="h-3.5 w-3.5" />Table</button>
 							</div>
 							<span class="ml-auto tabular-nums">{r.rows.length.toLocaleString('en-US')} rows{r.truncated ? ' (cut)' : ''} · {(t.ms / 1000).toFixed(2)} s</span>
 						</div>
-						<div class="p-5" data-testid="answer-result">
+						<div class="p-3 sm:p-5" data-testid="answer-result">
 							{#if t.view === 'chart'}<WidgetView result={r} viz={a.viz} height={260} />{:else}<ResultTable columns={r.columns} rows={r.rows} />{/if}
 						</div>
 					{/if}
-					<details class="border-t border-line px-5 py-3" open={!!t.error}>
+					<details class="border-t border-line px-4 py-3 sm:px-5" open={!!t.error}>
 						<summary class="cursor-pointer text-xs font-medium text-muted">SQL (edit and run again)</summary>
 						<textarea class="y-input mt-2 min-h-[140px] w-full font-mono text-xs leading-relaxed" spellcheck="false" bind:value={a.sql} data-testid="answer-sql"></textarea>
 						<button class="y-btn mt-2 h-8" onclick={() => runTurn(t, false)} disabled={busy}><Play class="h-3.5 w-3.5" />Run</button>
 					</details>
-					<div class="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
+					<div class="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 sm:px-5">
 						<SaveToDashboard sql={a.sql} name={a.title} viz={a.viz} />
 						<a class="y-btn h-9" href={sqlHref(expandNow(a.sql))}><TerminalSquare class="h-4 w-4" />Open in SQL lab</a>
 						<button class="y-btn h-9" onclick={() => share(t)} data-testid="share-answer"><Link2 class="h-4 w-4" />Share</button>
@@ -428,16 +415,32 @@
 		</article>
 	{/each}
 
+	{#if mode === 'key' && (!key || editingKey)}
+		<section class="y-panel p-4 sm:p-5" data-testid="key-panel">
+			<h2 class="mb-1 font-semibold">Use your own Claude API key</h2>
+			<p class="mb-3 text-sm text-muted">
+				Get one on <a class="y-link" href="https://console.anthropic.com/" target="_blank" rel="noreferrer">console.anthropic.com</a>. This browser calls Anthropic's API directly with it and you pay Anthropic for what you use, typically a few cents per question with Opus (less with Haiku). Lens has no server, so the key never reaches BloxBean.
+			</p>
+			<form class="flex flex-col gap-2 sm:flex-row" onsubmit={(e) => (e.preventDefault(), storeKey())}>
+				<input class="y-input h-10 min-w-0 font-mono text-base sm:flex-1 sm:text-sm" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" bind:value={keyDraft} data-testid="key-input" />
+				<button class="y-btn y-btn-primary h-10 px-4" disabled={!keyDraft.trim()}>Use key</button>
+			</form>
+			<label class="mt-2 flex items-start gap-2 text-xs text-muted"><input class="mt-0.5 shrink-0" type="checkbox" bind:checked={remember} disabled={!canRemember()} />Remember on this device (stored encrypted in this browser; off: forgotten when you close the tab)</label>
+			<p class="mt-2 flex items-start gap-1.5 text-xs text-amber"><TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>Only paste a key on a device you trust, and set a spending limit on it in the Anthropic console. No key? Use <button class="y-link" onclick={() => setMode('copy')}>Copy prompt</button> instead.</span></p>
+		</section>
+	{/if}
+
 	<!-- Ask -->
-	<section class="y-panel p-5">
+	<section class="y-panel p-4 sm:p-5">
 		<form onsubmit={ask}>
 			<label class="mb-2 block text-sm font-medium" for="ask-q">{turns.length && last?.answer ? 'Ask a follow-up, or a new question' : 'Ask a question about Cardano history'}</label>
 			<div class="flex items-end gap-2">
 				<textarea
 					id="ask-q"
-					class="y-input min-h-[52px] flex-1 resize-y py-3 text-sm"
-					rows="2"
+					class="y-input h-auto min-h-[52px] min-w-0 flex-1 resize-y py-3 text-base sm:h-10 sm:text-sm"
+					rows="3"
 					placeholder={turns.length ? 'e.g. only the top 10, or per epoch instead' : 'e.g. Which dApps had the most transactions in the last 30 days?'}
+					enterkeyhint={mode === 'copy' ? 'done' : 'send'}
 					bind:value={question}
 					onkeydown={(e) => {
 						if (e.key === 'Enter' && !e.shiftKey) {
@@ -448,10 +451,10 @@
 					data-testid="ask-input"
 				></textarea>
 				{#if busy && mode === 'key'}
-					<button type="button" class="y-btn h-[52px] px-4" onclick={stop}><Square class="h-4 w-4" />Stop</button>
+					<button type="button" class="y-btn h-[52px] shrink-0 px-4" onclick={stop} aria-label="Stop"><Square class="h-4 w-4" /><span class="hidden sm:inline">Stop</span></button>
 				{:else}
-					<button class="y-btn y-btn-primary h-[52px] px-4" disabled={!question.trim()} data-testid="ask-go">
-						{#if mode === 'copy'}<Clipboard class="h-4 w-4" />Copy prompt{:else}<ArrowUp class="h-4 w-4" />Ask{/if}
+					<button class="y-btn y-btn-primary h-[52px] shrink-0 px-4" disabled={!question.trim()} aria-label={mode === 'copy' ? 'Copy prompt' : 'Ask'} data-testid="ask-go">
+						{#if mode === 'copy'}<Clipboard class="h-4 w-4" /><span class="hidden sm:inline">Copy prompt</span>{:else}<ArrowUp class="h-4 w-4" /><span class="hidden sm:inline">Ask</span>{/if}
 					</button>
 				{/if}
 			</div>
@@ -459,7 +462,7 @@
 		{#if !turns.length}
 			<div class="mt-3 flex flex-wrap gap-2">
 				{#each EXAMPLES as x (x)}
-					<button class="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-brand/40 hover:text-ink" onclick={() => (question = x)}>{x}</button>
+					<button class="rounded-full border border-line px-3 py-1.5 text-left text-xs text-muted hover:border-brand/40 hover:text-ink" onclick={() => (question = x)}>{x}</button>
 				{/each}
 			</div>
 		{/if}
@@ -478,7 +481,7 @@
 					<span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand/10 text-xs font-semibold text-brand">3</span>
 					<div class="min-w-0 flex-1">
 						<span class="text-muted">Paste its whole reply here and run it.</span>
-						<textarea class="y-input mt-2 min-h-[90px] w-full font-mono text-xs" placeholder={'```json\n{ "title": …, "sql": …, … }\n```'} bind:value={pasted} oninput={() => (pasteError = null)} data-testid="paste-input"></textarea>
+						<textarea class="y-input mt-2 min-h-[90px] w-full font-mono text-base sm:text-xs" placeholder={'```json\n{ "title": …, "sql": …, … }\n```'} bind:value={pasted} oninput={() => (pasteError = null)} data-testid="paste-input"></textarea>
 						{#if pasteError}<p class="mt-1 text-xs text-danger">{pasteError}</p>{/if}
 						<button class="y-btn y-btn-primary mt-2 h-9" onclick={runPasted} disabled={!pasted.trim() || busy} data-testid="paste-run"><Play class="h-4 w-4" />Run the answer</button>
 					</div>
