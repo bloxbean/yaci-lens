@@ -238,18 +238,27 @@ async function pipe(bytes: Uint8Array, stream: unknown): Promise<Uint8Array> {
 const b64url = (b: Uint8Array) => btoa(Array.from(b, (c) => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-export async function shareParam(d: Dashboard): Promise<string> {
-	const { id: _id, created: _c, updated: _u, ...rest } = $state.snapshot(d) as Dashboard;
-	const bytes = new TextEncoder().encode(JSON.stringify(rest));
-	return b64url(await pipe(bytes, new CompressionStream('deflate-raw')));
+/** Any JSON value, deflated and base64url-encoded (for state carried in a link). */
+export async function packJson(value: unknown): Promise<string> {
+	return b64url(await pipe(new TextEncoder().encode(JSON.stringify(value)), new CompressionStream('deflate-raw')));
 }
 
-export async function fromShareParam(p: string): Promise<Dashboard | null> {
-	if (p.length > 60_000) return null;
+/** The value packJson made, or null if the text is not one (links are untrusted: check the result). */
+export async function unpackJson(p: string, max = 60_000): Promise<unknown> {
+	if (p.length > max) return null;
 	try {
-		const json = new TextDecoder().decode(await pipe(unb64url(p), new DecompressionStream('deflate-raw')));
-		return sanitize(JSON.parse(json));
+		return JSON.parse(new TextDecoder().decode(await pipe(unb64url(p), new DecompressionStream('deflate-raw'))));
 	} catch {
 		return null;
 	}
+}
+
+export async function shareParam(d: Dashboard): Promise<string> {
+	const { id: _id, created: _c, updated: _u, ...rest } = $state.snapshot(d) as Dashboard;
+	return packJson(rest);
+}
+
+export async function fromShareParam(p: string): Promise<Dashboard | null> {
+	const o = await unpackJson(p);
+	return o ? sanitize(o) : null;
 }
