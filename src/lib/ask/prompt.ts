@@ -29,6 +29,13 @@ export function followUpTurn(question: string, last: Answer, brief: string): str
 	return `The previous query was:\n${last.sql}\n${brief}\n\nFollow-up: ${question.trim()}`;
 }
 
+/** A DuckDB error as the model should see it: summary-file URLs written back as the {name} placeholders it uses. */
+export const errorForModel = (text: string) =>
+	text
+		.replace(/\n?LINE \d+:.*(\n\s*\^)?/g, '') // DuckDB's excerpt of the expanded SQL: the model has the query already
+		.replace(/read_parquet\('[^']*\/([a-z_]+)\.parquet(?:\?[^']*)?'\)/g, '{$1}')
+		.replace(/'https?:\/\/[^']*\/([a-z_]+)\.parquet(?:\?[^']*)?'/g, '{$1}');
+
 export function repairTurn(error: string): string {
 	return `That query failed in DuckDB:\n${error.slice(0, 1500)}\n\nReturn a corrected answer.`;
 }

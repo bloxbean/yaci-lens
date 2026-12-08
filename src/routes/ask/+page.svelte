@@ -11,6 +11,8 @@
 	import TableIcon from '@lucide/svelte/icons/table';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Microscope from '@lucide/svelte/icons/microscope';
+	import { goto } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -26,11 +28,15 @@
 	import { dataGuide } from '$lib/ask/guide';
 	import { refuse } from '$lib/ask/guard';
 	import { parsePasted, toAnswer, type Answer } from '$lib/ask/answer';
-	import { copyPrompt, firstTurn, followUpTurn, repairTurn, resultBrief, type TipInfo } from '$lib/ask/prompt';
+	import { copyPrompt, errorForModel, firstTurn, followUpTurn, repairTurn, resultBrief, type TipInfo } from '$lib/ask/prompt';
+	import { DEPTHS, Research, reportText, sanitizeShared, shareable, type Depth, type Progress, type Report, type Step } from '$lib/ask/research';
+	import ResearchTurn from '$lib/ask/ResearchTurn.svelte';
+	import { dashboards, newId, packJson, unpackJson } from '$lib/dashboards/store.svelte';
 	import { Conversation, MODELS, canRemember, errorText, forgetKey, loadKey, loadPrefs, saveKey, savePrefs, type Effort, type Usage } from '$lib/ask/claude';
 
 	/*
-	 * Ask Lens: a question in plain English becomes one DuckDB query, run in this browser, drawn as a chart.
+	 * Ask Lens: a question in plain English becomes one DuckDB query, run in this browser, drawn as a chart, or in
+	 * Research mode a short report: Claude runs several queries here, reads each result and writes up what it found.
 	 * Two ways to get the query: Claude with the user's own API key (the browser calls the Claude API directly), or
 	 * "copy prompt": paste a ready-made prompt into any chatbot and paste its reply back. Either way the query runs
 	 * here, against the public data, and nothing goes to a BloxBean server (there is none).
@@ -50,12 +56,26 @@
 		shared: boolean;
 		view: 'chart' | 'table';
 		source: 'claude' | 'pasted' | 'link';
+		kind: Kind;
+		/** Research: the queries of this turn, the report, what Claude is doing now, start and end times. */
+		stepIds: number[];
+		report: Report | null;
+		progress: Progress | null;
+		started: number;
+		ended: number;
 	}
+
+	/** One chart per question, or a research report from several queries. */
+	type Kind = 'chart' | 'research';
+	const KIND = 'lens:ask-kind';
+	const DEPTH = 'lens:ask-depth';
 
 	type Mode = 'key' | 'copy';
 	const MODE = 'lens:ask-mode';
 
 	let mode = $state<Mode>('key');
+	let kind = $state<Kind>('chart');
+	let depth = $state<Depth>('quick');
 	let key = $state('');
 	let keyDraft = $state('');
 	let remember = $state(false);
@@ -74,6 +94,10 @@
 	let turns = $state<Turn[]>([]);
 	const results = new SvelteMap<number, QueryResult>();
 	let conv: Conversation | null = null;
+	let research: Research | null = null;
+	/** Research queries of the whole thread, by number, and their results. */
+	const steps = new SvelteMap<number, Step>();
+	const stepResults = new SvelteMap<number, QueryResult>();
 	let abort: AbortController | null = null;
 	let guideTokens = $state(0);
 	let guideError = $state<string | null>(null);
@@ -82,6 +106,14 @@
 	const busy = $derived(turns.some((t) => t.status === 'asking' || t.status === 'running'));
 	const last = $derived(turns.at(-1) ?? null);
 	const spent = $derived(turns.reduce((s, t) => s + (t.usage?.usd ?? 0), 0));
+
+	const RESEARCH_EXAMPLES = [
+		'How has DEX activity changed over the last year, and which dApps gained or lost share?',
+		'Is stake getting more or less concentrated among pools since 2023?',
+		'How have DRep voting power and participation developed since governance started?',
+		'What happened to fees and transaction volume in the last 90 days, and what drove the busiest days?',
+		'Which governance actions were the most contested, and how did DReps and pools vote on them?'
+	];
 
 	const EXAMPLES = [
 		'Transactions per day over the last 90 days',
@@ -100,6 +132,10 @@
 		try {
 			const m = localStorage.getItem(MODE);
 			if (m === 'key' || m === 'copy') mode = m;
+			const k = localStorage.getItem(KIND);
+			if (k === 'chart' || k === 'research') kind = k;
+			const d = localStorage.getItem(DEPTH);
+			if (d === 'quick' || d === 'deep') depth = d;
 		} catch {
 			/* storage unavailable */
 		}
@@ -108,6 +144,8 @@
 			.catch((e) => (guideError = e instanceof Error ? e.message : String(e)));
 		const shared = hashParam('a');
 		if (shared) openShared(shared);
+		const sharedReport = hashParam('r');
+		if (sharedReport) void openSharedReport(sharedReport);
 	});
 
 	function setMode(m: Mode) {
@@ -119,9 +157,28 @@
 		}
 	}
 
+	function setKind(k: Kind) {
+		kind = k;
+		try {
+			localStorage.setItem(KIND, k);
+		} catch {
+			/* storage unavailable */
+		}
+	}
+
+	function setDepth(d: Depth) {
+		depth = d;
+		try {
+			localStorage.setItem(DEPTH, d);
+		} catch {
+			/* storage unavailable */
+		}
+	}
+
 	function setModel(m: string) {
 		model = m;
 		conv = null; // a conversation stays on one model (its thinking blocks belong to it)
+		research = null;
 		savePrefs({ model, effort });
 	}
 
@@ -144,8 +201,8 @@
 		return { date: t ? t.date.toISOString().slice(0, 10) : 'unknown', epoch: t?.epoch ?? 0 };
 	}
 
-	function push(q: string, source: Turn['source']): Turn {
-		turns.push({ id: nextId++, question: q, answer: null, status: 'asking', apiError: null, error: null, usage: null, ms: 0, chars: 0, fixed: false, shared: source === 'link', view: 'chart', source });
+	function push(q: string, source: Turn['source'], k: Kind = 'chart'): Turn {
+		turns.push({ id: nextId++, question: q, answer: null, status: 'asking', apiError: null, error: null, usage: null, ms: 0, chars: 0, fixed: false, shared: source === 'link', view: 'chart', source, kind: k, stepIds: [], report: null, progress: null, started: Date.now(), ended: 0 });
 		const t = turns[turns.length - 1];
 		void tick().then(() => document.getElementById(`turn-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 		return t;
@@ -171,7 +228,9 @@
 			guideError = err instanceof Error ? err.message : String(err);
 			return;
 		}
-		const prev = conv && last?.answer ? last : null;
+		if (kind === 'research') return askResearch(q, guide);
+		research = null;
+		const prev = conv && last?.kind === 'chart' && last?.answer ? last : null;
 		if (!prev) conv = new Conversation(model, guide);
 		const text = prev ? followUpTurn(q, prev.answer!, resultBrief(results.get(prev.id) ?? null, prev.error)) : firstTurn(q, tipInfo());
 		question = '';
@@ -187,6 +246,36 @@
 			t.status = 'error';
 			// The failed turn is not in the conversation; the next question starts from the last good one.
 		}
+	}
+
+	/** Research mode: Claude runs queries in this browser until it can write a report. */
+	async function askResearch(q: string, guide: string) {
+		conv = null;
+		const follow = research && last?.kind === 'research' && last.report ? research : null;
+		if (!follow) research = new Research(model, guide, Math.max(0, ...steps.keys()));
+		const text = follow ? `Follow-up: ${q}` : firstTurn(q, tipInfo());
+		question = '';
+		const t = push(q, 'claude', 'research');
+		abort = new AbortController();
+		try {
+			t.report = await research!.ask(key, text, effort, depth, {
+				onStep: (s) => {
+					steps.set(s.n, { ...s });
+					t.stepIds.push(s.n);
+				},
+				onStepDone: (s, r) => {
+					steps.set(s.n, { ...s });
+					if (r) stepResults.set(s.n, r);
+				},
+				onProgress: (p) => (t.progress = p),
+				onUsage: (u) => (t.usage = addUsage(t.usage, u))
+			}, abort.signal);
+			t.status = 'done';
+		} catch (err) {
+			t.apiError = await errorText(err);
+			t.status = 'error';
+		}
+		t.ended = Date.now();
 	}
 
 	/** Runs a turn's SQL; with Claude, one failed run is sent back once for a fix. */
@@ -229,11 +318,7 @@
 		if (!results.get(t.id) || !(results.get(t.id)!.rows.length > 1)) t.view = 'table';
 	}
 
-	/** Summary-file URLs in a DuckDB error, written back as the {name} placeholders the model uses. */
-	const placeholders = (text: string) =>
-		text
-			.replace(/\n?LINE \d+:.*(\n\s*\^)?/g, '') // DuckDB's excerpt of the expanded SQL: Claude has the query already
-			.replace(/read_parquet\('[^']*\/([a-z_]+)\.parquet(?:\?[^']*)?'\)/g, '{$1}').replace(/'https?:\/\/[^']*\/([a-z_]+)\.parquet(?:\?[^']*)?'/g, '{$1}');
+	const placeholders = errorForModel;
 
 	function stop() {
 		abort?.abort();
@@ -242,8 +327,11 @@
 
 	function newThread() {
 		conv = null;
+		research = null;
 		turns = [];
 		results.clear();
+		steps.clear();
+		stepResults.clear();
 		question = '';
 	}
 
@@ -307,6 +395,65 @@
 		}
 	}
 
+	// ---- research reports: share, save, copy ---------------------------------------------------------------------
+
+	const sharedOf = (t: Turn) => (t.report ? shareable(t.question, t.report, steps) : null);
+
+	async function reportLink(t: Turn): Promise<string | null> {
+		const r = sharedOf(t);
+		return r ? `${location.origin}${location.pathname}#/ask?r=${await packJson(r)}` : null;
+	}
+
+	async function shareReport(t: Turn) {
+		const link = await reportLink(t);
+		if (link) copyText(link, 'Link copied: it opens this report and runs its queries');
+	}
+
+	async function copyReport(t: Turn) {
+		const r = sharedOf(t);
+		if (r) copyText(reportText(r, (await reportLink(t)) ?? undefined), 'Report copied as text, with a link');
+	}
+
+	async function saveReport(t: Turn) {
+		const r = sharedOf(t);
+		if (!r) return;
+		await dashboards.load();
+		const widgets = r.sections.map((s) => ({ id: newId(), title: s.chart_title || s.heading, sql: s.sql, viz: { ...s.viz }, width: 3 as const, note: `${s.heading}: ${s.finding}`.slice(0, 400) }));
+		const d = await dashboards.create(r.title.slice(0, 120), r.summary.slice(0, 600), widgets);
+		goto(`#/dashboards/${d.id}`);
+	}
+
+	async function openSharedReport(p: string) {
+		const r = sanitizeShared(await unpackJson(p));
+		if (!r) return;
+		const t = push(r.q || r.title, 'link', 'research');
+		const base = Math.max(0, ...steps.keys());
+		const report: Report = { title: r.title, summary: r.summary, caveats: r.caveats, sections: [] };
+		r.sections.forEach((s, i) => {
+			const n = base + i + 1;
+			steps.set(n, { n, purpose: s.chart_title, sql: s.sql, status: 'running', error: null, rows: 0, ms: 0 });
+			t.stepIds.push(n);
+			report.sections.push({ heading: s.heading, finding: s.finding, query: n, chart_title: s.chart_title, viz: s.viz });
+		});
+		t.report = report;
+		t.status = 'done';
+		await started();
+		for (const n of t.stepIds) {
+			const st = steps.get(n)!;
+			const why = refuse(st.sql);
+			const t0 = performance.now();
+			try {
+				if (why) throw new Error(why);
+				const res = await runSql(st.sql);
+				stepResults.set(n, res);
+				steps.set(n, { ...st, status: 'done', rows: res.rows.length, ms: performance.now() - t0 });
+			} catch (err) {
+				steps.set(n, { ...st, status: 'error', error: err instanceof Error ? err.message : String(err) });
+			}
+		}
+		t.ended = Date.now();
+	}
+
 	const fmtUsd = (v: number) => (v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(3)}`);
 	const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 </script>
@@ -319,12 +466,13 @@
 		<InfoTip label="How Ask Lens works">
 			<p class="mb-1.5">Your question becomes one DuckDB query over the published Parquet data. The query runs in this browser, like everything in Lens, and the result is drawn as a chart.</p>
 			<p class="mb-1.5"><b class="text-ink">With your Claude API key</b>, this browser sends the question and a data guide (table and column descriptions, rules, examples) straight to Anthropic's API, billed to your account. A follow-up also sends the previous query and its first rows. Lens has no server: nobody else sees your key or questions. A remembered key is stored encrypted, with an encryption key this page can use but never read; browser extensions allowed on this site could still use it, so give the key a spending limit.</p>
+			<p class="mb-1.5"><b class="text-ink">Research</b> (with a key) lets Claude work like an analyst: it runs several queries in this browser, sees each result (the columns and up to about 40 rows go to Anthropic with the next request), and writes a short report whose every chart is a query it ran. A Quick research costs a few times a single question.</p>
 			<p class="mb-1.5"><b class="text-ink">Copy prompt</b> needs no key: paste the prompt into Claude.ai or any chatbot, then paste its reply back.</p>
 			<p>Always check the SQL: an answer can look right and still count the wrong thing. Generated queries can only read; anything else is refused.</p>
 		</InfoTip>
 		{#if turns.length}<button class="y-btn h-9" onclick={newThread}><RotateCcw class="h-4 w-4" />New question</button>{/if}
 	{/snippet}
-	Ask about Cardano's history in plain English. Get the SQL, the numbers and a chart. Data is a daily snapshot, two days behind the chain.
+	Ask about Cardano's history in plain English. Get the SQL, the numbers and a chart, or let Claude research it and write a short report. Data is a daily snapshot, two days behind the chain.
 </PageHeader>
 
 <div class="mx-auto flex max-w-4xl flex-col gap-5">
@@ -332,7 +480,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<div class="grid w-full grid-cols-2 rounded-xl border border-line p-0.5 sm:flex sm:w-auto" role="tablist">
 			<button role="tab" aria-selected={mode === 'key'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {mode === 'key' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('key')} data-testid="mode-key"><KeyRound class="h-4 w-4 shrink-0" /><span class="hidden sm:inline">Your Claude API key</span><span class="sm:hidden">Claude API key</span></button>
-			<button role="tab" aria-selected={mode === 'copy'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {mode === 'copy' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('copy')} data-testid="mode-copy"><Clipboard class="h-4 w-4 shrink-0" /><span>Copy prompt<span class="hidden sm:inline"> (any chatbot, no key)</span></span></button>
+			<button role="tab" aria-selected={mode === 'copy'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {mode === 'copy' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setMode('copy')} data-testid="mode-copy"><Clipboard class="h-4 w-4 shrink-0" /><span>Copy prompt<span class="hidden sm:inline">&nbsp;(any chatbot, no key)</span></span></button>
 		</div>
 		{#if mode === 'key' && key && !editingKey}
 			<span class="flex w-full flex-wrap items-center gap-2 text-xs text-muted sm:ml-auto sm:w-auto">
@@ -359,6 +507,9 @@
 		<article id="turn-{t.id}" class="flex scroll-mt-20 flex-col gap-3" data-testid="turn">
 			<div class="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand/10 px-4 py-2.5 text-sm text-ink">{t.question}</div>
 			<div class="y-panel min-w-0 overflow-hidden">
+				{#if t.kind === 'research'}
+					<ResearchTurn status={t.status} report={t.report} stepIds={t.stepIds} {steps} results={stepResults} progress={t.progress} started={t.started} ended={t.ended} usage={t.usage} error={t.apiError} source={t.source} onstop={stop} onshare={() => shareReport(t)} onsave={() => saveReport(t)} oncopy={() => copyReport(t)} />
+				{:else}
 				{#if t.status === 'asking'}
 					<div class="flex items-center gap-3 p-5 text-sm text-muted">
 						<span class="h-2.5 w-2.5 animate-pulse rounded-full bg-brand"></span>
@@ -411,6 +562,7 @@
 						{/if}
 					</div>
 				{/if}
+				{/if}
 			</div>
 		</article>
 	{/each}
@@ -433,13 +585,28 @@
 	<!-- Ask -->
 	<section class="y-panel p-4 sm:p-5">
 		<form onsubmit={ask}>
-			<label class="mb-2 block text-sm font-medium" for="ask-q">{turns.length && last?.answer ? 'Ask a follow-up, or a new question' : 'Ask a question about Cardano history'}</label>
+			{#if mode === 'key'}
+				<div class="mb-3 flex flex-wrap items-center gap-2">
+					<div class="grid w-full grid-cols-2 rounded-xl border border-line p-0.5 sm:flex sm:w-auto" role="tablist" aria-label="Answer as">
+						<button type="button" role="tab" aria-selected={kind === 'chart'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {kind === 'chart' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setKind('chart')} data-testid="kind-chart"><ChartColumn class="h-4 w-4 shrink-0" />One chart</button>
+						<button type="button" role="tab" aria-selected={kind === 'research'} class="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm sm:h-8 {kind === 'research' ? 'bg-surface-2 text-ink' : 'text-muted'}" onclick={() => setKind('research')} data-testid="kind-research"><Microscope class="h-4 w-4 shrink-0" />Research</button>
+					</div>
+					{#if kind === 'research'}
+						<select class="y-input h-9 w-full py-0 text-base sm:h-8 sm:w-auto sm:text-xs" value={depth} onchange={(e) => setDepth(e.currentTarget.value as Depth)} aria-label="Research depth" data-testid="depth">
+							<option value="quick">Quick: up to {DEPTHS.quick} queries</option>
+							<option value="deep">Deep: up to {DEPTHS.deep} queries</option>
+						</select>
+						<span class="text-xs text-faint">Claude runs the queries in your browser, reads the results and writes a short report.</span>
+					{/if}
+				</div>
+			{/if}
+			<label class="mb-2 block text-sm font-medium" for="ask-q">{turns.length && (last?.answer || last?.report) ? 'Ask a follow-up, or a new question' : kind === 'research' && mode === 'key' ? 'What should Claude research?' : 'Ask a question about Cardano history'}</label>
 			<div class="flex items-end gap-2">
 				<textarea
 					id="ask-q"
 					class="y-input h-auto min-h-[52px] min-w-0 flex-1 resize-y py-3 text-base sm:h-10 sm:text-sm"
 					rows="3"
-					placeholder={turns.length ? 'e.g. only the top 10, or per epoch instead' : 'e.g. Which dApps had the most transactions in the last 30 days?'}
+					placeholder={turns.length ? (kind === 'research' && mode === 'key' ? 'e.g. dig into the biggest gainer, or compare with last year' : 'e.g. only the top 10, or per epoch instead') : kind === 'research' && mode === 'key' ? 'e.g. How has DEX activity changed over the last year, and who gained share?' : 'e.g. Which dApps had the most transactions in the last 30 days?'}
 					enterkeyhint={mode === 'copy' ? 'done' : 'send'}
 					bind:value={question}
 					onkeydown={(e) => {
@@ -461,7 +628,7 @@
 		</form>
 		{#if !turns.length}
 			<div class="mt-3 flex flex-wrap gap-2">
-				{#each EXAMPLES as x (x)}
+				{#each kind === 'research' && mode === 'key' ? RESEARCH_EXAMPLES : EXAMPLES as x (x)}
 					<button class="rounded-full border border-line px-3 py-1.5 text-left text-xs text-muted hover:border-brand/40 hover:text-ink" onclick={() => (question = x)}>{x}</button>
 				{/each}
 			</div>
