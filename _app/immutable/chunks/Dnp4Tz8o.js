@@ -1,0 +1,1 @@
+import"./NZTpNUN0.js";import{s as a,r as t}from"./CMd1CmTP.js";import{I as p}from"./C90AWdF7.js";var c=new Set(["$$slots","$$events","$$legacy"]);function d(e,r){let o=t(r,c);const s={name:"loader-circle",size:24,node:[["path",{d:"M21 12a9 9 0 1 1-6.219-8.56"}]],aliases:["loader-2"]};p(e,a(()=>o,{get icon(){return s}}))}export{d as L};

@@ -1,0 +1,1 @@
+import"./NZTpNUN0.js";import{s as o,r as a}from"./CMd1CmTP.js";import{I as p}from"./C90AWdF7.js";var i=new Set(["$$slots","$$events","$$legacy"]);function m(e,t){let r=a(t,i);const s={name:"pause",size:24,node:[["rect",{x:"14",y:"3",width:"5",height:"18",rx:"1"}],["rect",{x:"5",y:"3",width:"5",height:"18",rx:"1"}]]};p(e,o(()=>r,{get icon(){return s}}))}export{m as P};
