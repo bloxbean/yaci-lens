@@ -19,6 +19,7 @@ import Zap from '@lucide/svelte/icons/zap';
 import Waypoints from '@lucide/svelte/icons/waypoints';
 import Gift from '@lucide/svelte/icons/gift';
 import Sparkles from '@lucide/svelte/icons/sparkles';
+import Clapperboard from '@lucide/svelte/icons/clapperboard';
 import { INDEX_URL, indexEnabled } from '$lib/indexdb/config';
 
 export interface NavItem {
@@ -64,6 +65,7 @@ export const NAV: NavGroup[] = [
 		label: 'Analytics',
 		items: [
 			{ label: 'Ask Lens', href: '/ask', icon: Sparkles, keywords: 'ai ask question plain english natural language claude chatbot generate sql chart' },
+			{ label: 'Cardano in 60 s', href: '/timelapse', icon: Clapperboard, keywords: 'animation video history bar chart race timelapse dapps pools dreps growth' },
 			{ label: 'SQL lab', href: '/sql', icon: TerminalSquare, keywords: 'query duckdb editor' },
 			{ label: 'Dashboard lab', href: '/dashboards', icon: LayoutGrid, keywords: 'my dashboards personal charts widgets' },
 			{ label: 'Tables', href: '/tables', icon: Table2, keywords: 'schema columns catalog' },
