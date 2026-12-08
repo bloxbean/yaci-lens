@@ -1,0 +1,1 @@
+import"./NZTpNUN0.js";import{s,r as n}from"./DTlMzSiu.js";import{I as p}from"./B8pstV7N.js";var a=new Set(["$$slots","$$events","$$legacy"]);function l(e,o){let r=n(o,a);const t={name:"chevron-left",size:24,node:[["path",{d:"m15 18-6-6 6-6"}]]};p(e,s(()=>r,{get icon(){return t}}))}export{l as C};
