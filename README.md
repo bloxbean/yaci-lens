@@ -80,6 +80,11 @@ Browser: Yaci Lens (static) ── DuckDB-WASM ── ATTACH catalog.ducklake �
   queries, and ends with a `report` tool call whose charts each point at a query it ran. Quick (up to 5 queries) or
   deep (up to 10). Follow-ups continue the research; a report can be shared as a link (it re-runs its queries),
   copied as text or saved as a dashboard.
+- **Cardano in 60 seconds** (`#/timelapse`): animated history from the summary pack: the chain growing since
+  Shelley (transactions per day with running totals and era markers), and bar-chart races of dApps (30-day
+  transactions), stake pools (delegators) and DReps (voting power, with the built-in options beside the race).
+  Drawn on a canvas in 16:9, 1:1 or 9:16, 30–90 seconds; **Download video** records it in the browser
+  (`canvas.captureStream` + `MediaRecorder`, MP4 where supported, else WebM). Nothing is precomputed for it.
 - **Wrapped 2026** (`#/wrapped`, needs the indexed lookups below): a stake address's (or an address's) year on
   chain: transactions, active days, busiest day and month, longest streak, ADA in and out with the biggest moves,
   fees paid, favourite dApps, staking pool and rewards, and the DRep's votes. Ends with a 1200×675 share card
@@ -235,6 +240,7 @@ src/lib/dashboards/ Dashboard lab: store (IndexedDB), runner, widgets, templates
 src/lib/flow/      Follow the money: graph model, receivers from the lake, layouts, views, path search, PNG export
 src/lib/wrapped/   Wrapped: a wallet's year computed from the indexes and the lake, share card
 src/lib/ask/       Ask Lens: data guide, Claude client (user's key), Research mode loop, copy-prompt parsing, read-only SQL guard
+src/lib/timelapse/ Cardano in 60 seconds: story data from the summary pack, canvas renderer
 src/lib/api/       lake-backed stand-in for Yaci Store's REST client (used by the julc code)
 src/lib/julc/      julc engine, validator lab, UPLC debugger, replay pipeline (forked from Yaci Viewer)
 src/lib/shell/     sidebar, top bar, search, data badge (from Yaci Viewer)
